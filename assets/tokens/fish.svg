@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="물고기">
+<title>물고기</title>
+<defs>
+  <linearGradient id="fish-gold" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#fff3c4"/><stop offset=".25" stop-color="#f4d27a"/><stop offset=".55" stop-color="#e3b448"/><stop offset=".8" stop-color="#b8862a"/><stop offset="1" stop-color="#80591a"/>
+  </linearGradient>
+  <linearGradient id="fish-goldv" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#fbe7a6"/><stop offset=".45" stop-color="#e3b448"/><stop offset="1" stop-color="#8a601c"/>
+  </linearGradient>
+  <linearGradient id="fish-goldh" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#8a601c"/><stop offset=".3" stop-color="#f6dc8a"/><stop offset=".55" stop-color="#e3b448"/><stop offset="1" stop-color="#7a5516"/>
+  </linearGradient>
+  <linearGradient id="fish-golddk" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#c99a3a"/><stop offset="1" stop-color="#6e4c12"/>
+  </linearGradient>
+  <radialGradient id="fish-pewtop" cx=".38" cy=".3" r=".8">
+    <stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#d9dde6"/><stop offset=".8" stop-color="#a9afbf"/><stop offset="1" stop-color="#8f96a8"/>
+  </radialGradient>
+  <linearGradient id="fish-pewside" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#6d7385"/><stop offset=".3" stop-color="#c3c8d4"/><stop offset=".6" stop-color="#8d93a4"/><stop offset="1" stop-color="#4c5263"/>
+  </linearGradient>
+  <radialGradient id="fish-shadow" cx=".5" cy=".5" r=".5">
+    <stop offset="0" stop-color="#000" stop-opacity=".42"/><stop offset=".6" stop-color="#000" stop-opacity=".18"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
+  </radialGradient>
+</defs>
+<ellipse cx="32" cy="57" rx="25" ry="6" fill="url(#fish-shadow)"/>
+<path d="M12 50v3.6a20 5.6 0 0 0 40 0V50z" fill="url(#fish-pewside)" stroke="#2b2340" stroke-width="1.4" stroke-linejoin="round"/>
+<ellipse cx="32" cy="50" rx="20" ry="5.6" fill="url(#fish-pewtop)" stroke="#2b2340" stroke-width="1.4"/>
+<ellipse cx="32" cy="50" rx="17.2" ry="4.3" fill="none" stroke="#e3b448" stroke-width="1" opacity=".9"/>
+<path d="M15.5 48.4a17 4.3 0 0 1 10-2.4" fill="none" stroke="#fff" stroke-width="1" stroke-linecap="round" opacity=".8"/>
+<path d="M23 50C25 45 27 42 26 37C30 39 35 39 38 37C37.5 42 39 46 43 50z" fill="url(#fish-goldh)" stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M27 40.5C30 42 34 42 37 40.5" fill="none" stroke="#fff6d6" stroke-width="1.1" stroke-linecap="round" opacity=".8"/>
+<path d="M22 17.5C25 10 32 9.5 36 14.5L31 19z" fill="url(#fish-golddk)" stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M6.5 27C12 15.5 30 13.5 42 22.5L56.5 13C54.5 20 54.5 29 57 36.5L42 30C30 40 12 39 6.5 27z" fill="url(#fish-gold)" stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M26 33.5C28 37.5 31 39.5 34.5 40L33 32z" fill="url(#fish-golddk)" stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M17 19.5C14 24 14 30 17.5 34.5" fill="none" stroke="#7a5516" stroke-width="1.4" stroke-linecap="round"/>
+<path d="M22 24.5a3 3 0 0 1 4 0M28 22.5a3 3 0 0 1 4 0M34 24a3 3 0 0 1 4 0M24 29.5a3 3 0 0 1 4 0M30 28.5a3 3 0 0 1 4 0M36 28.5a2.6 2.6 0 0 1 3.4 0" fill="none" stroke="#8a601c" stroke-width="1.1" stroke-linecap="round" opacity=".85"/>
+<path d="M11 22C16 17 26 16 33 18.5" fill="none" stroke="#fff6d6" stroke-width="1.4" stroke-linecap="round" opacity=".9"/>
+<path d="M47.5 21.5L54 17.5M48 27.5L54.5 30" fill="none" stroke="#8a601c" stroke-width="1" stroke-linecap="round" opacity=".8"/>
+<circle cx="12.3" cy="25" r="2" fill="#2b2340"/><circle cx="12.9" cy="24.4" r=".65" fill="#fff"/>
+<path d="M7.6 29.3c1.4.6 2.8.6 4 0" fill="none" stroke="#2b2340" stroke-width="1" stroke-linecap="round"/>
+</svg>

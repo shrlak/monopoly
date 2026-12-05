@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>약속의 땅 — FX 데모</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./fx.css">
+<style>
+  :root { --night:#141a33; --parch:#f4ead5; --gold:#e3b448; --ink:#2b2340; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--night); color: var(--parch); font: 14px/1.4 "Noto Sans KR", system-ui, sans-serif; }
+  main { max-width: 560px; margin: 0 auto; padding: 10px 10px 40px; }
+  h1 { font: 700 20px/1.2 "Gowun Batang", serif; color: var(--gold); margin: 4px 0 10px; text-align: center; }
+  #board {
+    position: relative; width: min(96vw, 540px); aspect-ratio: 1; margin: 0 auto;
+    display: grid; grid-template-columns: 1.4fr repeat(8, 1fr) 1.4fr; grid-template-rows: 1.4fr repeat(8, 1fr) 1.4fr;
+    gap: 2px; padding: 4px; border-radius: 10px;
+    background: #2a3260; box-shadow: 0 10px 30px rgba(0,0,0,.5);
+  }
+  .sq { background: var(--parch); color: var(--ink); border-radius: 3px; font-size: 9px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 2px; overflow: hidden; position: relative; }
+  .sq .bar { position: absolute; left: 0; right: 0; top: 0; height: 18%; }
+  .sq.corner { background: #e9d9b0; font-weight: 800; font-size: 10px; align-items: center; }
+  .centre { grid-column: 2 / 10; grid-row: 2 / 10; border-radius: 6px; display: flex; align-items: center; justify-content: center;
+    background: radial-gradient(circle at 50% 45%, #f6ecd4, #e2cf9f); color: #7a6136; font: 700 18px "Gowun Batang", serif; }
+  .tok { position: absolute; width: 26px; height: 26px; border-radius: 50%; transform: translate(-50%, -50%);
+    border: 3px solid #fff; box-shadow: 0 2px 4px rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center;
+    font-size: 13px; background: #fff; transition: left .25s, top .25s; z-index: 5; }
+  .players { display: flex; gap: 8px; justify-content: center; margin: 10px 0; flex-wrap: wrap; }
+  .chip { background: #1f2750; border: 1px solid #3b4683; border-radius: 999px; padding: 4px 10px; display: flex; gap: 6px; align-items: center; }
+  .chip .dot { width: 10px; height: 10px; border-radius: 50%; }
+  .chip b { color: var(--gold); min-width: 3.5em; text-align: right; }
+  .btns { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; margin-top: 8px; }
+  .btns h2 { grid-column: 1 / -1; font: 700 13px "Gowun Batang", serif; color: var(--gold); margin: 10px 0 0; }
+  button { font: 600 13px "Noto Sans KR", sans-serif; padding: 9px 6px; border-radius: 10px; border: 1px solid #4b57a0; background: #26306a; color: var(--parch); cursor: pointer; }
+  button:active { transform: scale(.97); }
+  button.on { background: var(--gold); color: var(--ink); border-color: var(--gold); }
+  #log { font-size: 12px; color: #aab; text-align: center; min-height: 1.4em; margin-top: 6px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>약속의 땅 · FX 데모</h1>
+  <div id="board"></div>
+  <div class="players" id="players"></div>
+  <div id="log">버튼을 눌러 효과를 확인하세요.</div>
+  <div class="btns">
+    <h2>주사위 · 이동</h2>
+    <button data-a="turn">한 턴 시연</button>
+    <button data-a="roll">주사위</button>
+    <button data-a="double">더블 주사위</button>
+    <button data-a="hop3">3칸 이동</button>
+    <button data-a="hop12">12칸 이동</button>
+    <button data-a="back">뒤로 3칸</button>
+    <button data-a="jump">카드 순간이동</button>
+    <button data-a="wild">광야로!</button>
+    <h2>카드 · 돈</h2>
+    <button data-a="grace">은혜 카드</button>
+    <button data-a="word">말씀 카드</button>
+    <button data-a="bankTo">은행 → 나 +200</button>
+    <button data-a="rent">나 → 친구 −450</button>
+    <button data-a="tax">나 → 은행 −150</button>
+    <button data-a="big">큰 금액 +1200</button>
+    <h2>땅 · 건물</h2>
+    <button data-a="stamp">소유 도장</button>
+    <button data-a="build1">기도처 1</button>
+    <button data-a="build3">기도처 3</button>
+    <button data-a="build5">성전</button>
+    <h2>연출</h2>
+    <button data-a="bTurn">배너: 차례</button>
+    <button data-a="bGood">배너: 좋은 일</button>
+    <button data-a="bBad">배너: 나쁜 일</button>
+    <button data-a="bInfo">배너: 안내</button>
+    <button data-a="confetti">우승 축하</button>
+    <button data-a="shake">흔들기</button>
+    <h2>설정</h2>
+    <button data-a="sound" id="soundBtn">소리 끔</button>
+    <button data-a="motion" id="motionBtn">동작 줄이기: 시스템</button>
+    <button data-a="all">전부 연속 재생</button>
+  </div>
+</main>
+<script src="../web/board-data.js" onerror="void 0"></script>
+<script src="../web/config.js" onerror="void 0"></script>
+<script src="./fx.js"></script>
+<script>
+(function () {
+  "use strict";
+  var board = document.getElementById("board");
+  var cells = [];
+  var GROUP_COLORS = ["#9a6b4f", "#6fb7d6", "#d66fa5", "#e8913a", "#d94b4b", "#f2c94c", "#4caf7a", "#5468c9"];
+  var CORNERS = { 0: "새벽 기도", 9: "광야", 18: "안식일", 27: "고래 뱃속" };
+  function gridPos(i) {
+    if (i === 0) return [10, 10];
+    if (i <= 8) return [10, 10 - i];
+    if (i === 9) return [10, 1];
+    if (i <= 17) return [10 - (i - 9), 1];
+    if (i === 18) return [1, 1];
+    if (i <= 26) return [1, i - 17];
+    if (i === 27) return [1, 10];
+    return [i - 26, 10];
+  }
+  var SQ = (window.BOARD && window.BOARD.SQUARES) || [];
+  for (var i = 0; i < 36; i++) {
+    var c = document.createElement("div");
+    var g = gridPos(i);
+    c.className = "sq" + (CORNERS[i] ? " corner" : "");
+    c.style.gridRow = g[0]; c.style.gridColumn = g[1];
+    c.textContent = (SQ[i] && SQ[i].name) || CORNERS[i] || String(i);
+    if (!CORNERS[i]) { var bar = document.createElement("div"); bar.className = "bar"; bar.style.background = GROUP_COLORS[Math.floor(i / 4.5) % 8]; c.appendChild(bar); }
+    board.appendChild(c); cells.push(c);
+  }
+  var centre = document.createElement("div"); centre.className = "centre"; centre.textContent = "약속의 땅"; board.appendChild(centre);
+
+  var players = [
+    { id: "p1", name: "나", color: "#e3b448", emoji: "🕊️", pos: 0, cash: 1600 },
+    { id: "p2", name: "친구", color: "#6fb7d6", emoji: "🐟", pos: 0, cash: 1600 },
+  ];
+  var tokens = {}, cashEls = {};
+  var pl = document.getElementById("players");
+  players.forEach(function (p) {
+    var t = document.createElement("div"); t.className = "tok"; t.textContent = p.emoji; t.style.borderColor = p.color;
+    board.appendChild(t); tokens[p.id] = t;
+    var chip = document.createElement("div"); chip.className = "chip";
+    chip.innerHTML = '<span class="dot" style="background:' + p.color + '"></span>' + p.name + ' <b data-cash="' + p.cash + '">' + p.cash.toLocaleString("en-US") + '</b> T';
+    pl.appendChild(chip); cashEls[p.id] = chip;
+  });
+  function layout() {
+    var br = board.getBoundingClientRect();
+    var byPos = {};
+    players.forEach(function (p) { (byPos[p.pos] = byPos[p.pos] || []).push(p); });
+    players.forEach(function (p) {
+      var r = cells[p.pos].getBoundingClientRect();
+      var group = byPos[p.pos], k = group.indexOf(p), off = (k - (group.length - 1) / 2) * 12;
+      var t = tokens[p.id];
+      t.style.left = (r.left - br.left + r.width / 2 + off) + "px";
+      t.style.top = (r.top - br.top + r.height / 2 + off * 0.4) + "px";
+    });
+  }
+  layout();
+  window.addEventListener("resize", layout);
+
+  FX.init({
+    root: document.querySelector("main"),
+    boardEl: board,
+    squareRect: function (i) { return cells[((i % 36) + 36) % 36].getBoundingClientRect(); },
+    tokenEl: function (id) { return tokens[id] || null; },
+    cashEl: function (id) { var c = cashEls[id]; return c ? c.querySelector("[data-cash]") : null; },
+    potEl: function () { return centre; },
+  });
+
+  var DECKS = (window.BOARD && window.BOARD.DECKS) || {
+    grace: { cards: [{ id: "g1", title: "오병이어", text: "작은 도시락이 오천 명을 먹였어요! 은행에서 100달란트를 받아요.", ref: "요 6:11", effect: { type: "money", amount: 100 } }] },
+    word: { cards: [{ id: "w2", title: "뒤를 돌아본 롯의 아내", text: "뒤로 세 칸 가요.", ref: "창 19:26", effect: { type: "moveBy", steps: -3 } }] },
+  };
+  function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
+  function log(s) { document.getElementById("log").textContent = s; }
+  function me() { return players[0]; }
+  function path(from, steps) { var out = []; for (var k = 1; k <= Math.abs(steps); k++) out.push((((from + (steps > 0 ? k : -k)) % 36) + 36) % 36); return out; }
+  async function hop(p, steps, kind) {
+    var pth = path(p.pos, steps);
+    await FX.hopToken(p.id, pth, { kind: kind || (steps < 0 ? "back" : "walk") });
+    p.pos = pth[pth.length - 1]; layout();
+  }
+  async function teleport(p, to, kind) {
+    await FX.hopToken(p.id, [to], { kind: kind || "jump" });
+    p.pos = to; layout();
+  }
+  function setCash(p, v) { p.cash = v; cashEls[p.id].querySelector("[data-cash]").setAttribute("data-cash", v); }
+  async function pay(from, to, amt) {
+    if (from) setCash(from, from.cash - amt);
+    if (to) setCash(to, to.cash + amt);
+    await FX.money(from ? cashEls[from.id] : null, to ? cashEls[to.id] : null, amt);
+  }
+
+  var busy = false;
+  var actions = {
+    turn: async function () {
+      var p = me(), d1 = 1 + Math.floor(Math.random() * 6), d2 = 1 + Math.floor(Math.random() * 6);
+      await FX.banner(p.name + "의 차례", { tone: "turn" });
+      await FX.rollDice(d1, d2, { byMe: true });
+      var passGo = p.pos + d1 + d2 >= 36;
+      await hop(p, d1 + d2);
+      if (passGo) await pay(null, p, 200);
+      await FX.stamp(p.pos, p.color);
+      await pay(p, null, 150);
+      log("주사위 " + d1 + " + " + d2 + " = " + (d1 + d2));
+    },
+    roll: async function () { var a = 1 + Math.floor(Math.random() * 6), b = 1 + Math.floor(Math.random() * 6); if (a === b) b = (b % 6) + 1; log("주사위 " + a + ", " + b); await FX.rollDice(a, b, { byMe: true }); },
+    double: async function () { var a = 1 + Math.floor(Math.random() * 6); log("더블 " + a + ", " + a); await FX.rollDice(a, a, { byMe: true }); },
+    hop3: function () { return hop(me(), 3); },
+    hop12: function () { return hop(me(), 12); },
+    back: function () { return hop(me(), -3, "back"); },
+    jump: function () { return teleport(me(), (me().pos + 15) % 36, "jump"); },
+    wild: async function () { await FX.banner("고래 뱃속에서 광야로…", { tone: "bad" }); await teleport(me(), 9, "jump"); },
+    grace: function () { return FX.cardFlip("grace", pick(DECKS.grace.cards)); },
+    word: function () { return FX.cardFlip("word", pick(DECKS.word.cards)); },
+    bankTo: function () { return pay(null, me(), 200); },
+    rent: async function () { FX.shake(); await pay(me(), players[1], 450); },
+    tax: function () { return pay(me(), null, 150); },
+    big: function () { return pay(null, me(), 1200); },
+    stamp: function () { return FX.stamp(me().pos === 0 ? 1 : me().pos, me().color); },
+    build1: function () { return FX.build(me().pos === 0 ? 1 : me().pos, 1); },
+    build3: function () { return FX.build(me().pos === 0 ? 1 : me().pos, 3); },
+    build5: function () { return FX.build(me().pos === 0 ? 1 : me().pos, 5); },
+    bTurn: function () { return FX.banner("친구의 차례예요", { tone: "turn" }); },
+    bGood: function () { return FX.banner("만나 200달란트!", { tone: "good" }); },
+    bBad: function () { return FX.banner("광야에 들어갔어요", { tone: "bad" }); },
+    bInfo: function () { return FX.banner("3라운드 시작", { tone: "info" }); },
+    confetti: async function () { FX.banner("나의 우승!", { tone: "good" }); await FX.confetti(); },
+    shake: function () { return FX.shake(); },
+    sound: function () { FX.setSound(!FX.isSoundOn()); syncButtons(); },
+    motion: function () {
+      var cur = document.getElementById("motionBtn").dataset.state || "sys";
+      var next = cur === "sys" ? "on" : cur === "on" ? "off" : "sys";
+      document.getElementById("motionBtn").dataset.state = next;
+      FX.setReducedMotion(next === "sys" ? null : next === "on");
+      syncButtons();
+    },
+    all: async function () {
+      var list = ["turn", "double", "grace", "word", "rent", "build3", "build5", "wild", "bGood", "confetti"];
+      for (var k = 0; k < list.length; k++) { log("재생 중: " + list[k]); await actions[list[k]](); }
+      log("끝!");
+    },
+  };
+  function syncButtons() {
+    var sb = document.getElementById("soundBtn");
+    sb.textContent = FX.isSoundOn() ? "소리 켬" : "소리 끔"; sb.classList.toggle("on", FX.isSoundOn());
+    var mb = document.getElementById("motionBtn"), st = mb.dataset.state || "sys";
+    mb.textContent = "동작 줄이기: " + (st === "sys" ? "시스템" : st === "on" ? "켬" : "끔");
+    mb.classList.toggle("on", st === "on");
+  }
+  syncButtons();
+  document.querySelector(".btns").addEventListener("click", async function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    var a = b.dataset.a;
+    if (a === "sound" || a === "motion") { actions[a](); return; }
+    if (busy) return;
+    busy = true; b.classList.add("on");
+    var t0 = performance.now();
+    try { await actions[a](); } finally {
+      busy = false; b.classList.remove("on");
+      if (a !== "turn" && a !== "roll" && a !== "double" && a !== "all") log(a + " 끝 (" + Math.round(performance.now() - t0) + " ms)");
+    }
+  });
+  window.DEMO = { actions: actions, players: players, layout: layout };
+})();
+</script>
+</body>
+</html>

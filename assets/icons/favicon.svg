@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="약속의 땅">
+<title>약속의 땅</title>
+<defs>
+<linearGradient id="fav-bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f3b73"/><stop offset="1" stop-color="#141a33"/></linearGradient>
+<radialGradient id="fav-dawn" cx="32" cy="30" r="24" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff2c2" stop-opacity=".95"/><stop offset=".45" stop-color="#ffcf6a" stop-opacity=".4"/><stop offset="1" stop-color="#e3b448" stop-opacity="0"/></radialGradient>
+<linearGradient id="fav-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".45" stop-color="#e3b448"/><stop offset="1" stop-color="#9a6b1c"/></linearGradient>
+<clipPath id="fav-clip"><rect width="64" height="64" rx="14"/></clipPath>
+</defs>
+<g clip-path="url(#fav-clip)">
+<rect width="64" height="64" fill="url(#fav-bg)"/>
+<circle cx="32" cy="30" r="24" fill="url(#fav-dawn)"/>
+<path d="M32 29L22 4H42zM32 29L4 14V26zM32 29L60 14V26z" fill="#fff2c2" opacity=".18"/>
+<path d="M18 36V24h3v-3h3v3h3v-5l5-6 5 6v5h3v-3h3v3h3v12z" fill="url(#fav-gold)" stroke="#2b2340" stroke-width="1.6" stroke-linejoin="round"/>
+<path d="M32 13V8M29.6 10H34.4" stroke="#f8e3a0" stroke-width="1.8" stroke-linecap="round"/>
+<path d="M29.5 36v-4a2.5 2.5 0 0 1 5 0v4z" fill="#fff2c2"/>
+<path d="M0 44C12 40 22 35 32 35S52 40 64 44V64H0z" fill="#2a3470" stroke="#2b2340" stroke-width="1.2"/>
+<path d="M26 64C38 58 40 53 33 49C28 46 30 40 32 36L33.5 36C33 40 33 44 37 46C45 51 42 58 38 64z" fill="#f4ead5" stroke="#2b2340" stroke-width="1"/>
+</g>
+<rect x="1" y="1" width="62" height="62" rx="13" fill="none" stroke="#e3b448" stroke-width="2"/>
+</svg>

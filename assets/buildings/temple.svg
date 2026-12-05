@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="성전">
+<title>성전</title>
+<defs>
+  <radialGradient id="temple-glow" cx=".5" cy=".45" r=".5"><stop offset="0" stop-color="#fff2c2" stop-opacity=".95"/><stop offset=".45" stop-color="#ffd77a" stop-opacity=".45"/><stop offset="1" stop-color="#e3b448" stop-opacity="0"/></radialGradient>
+  <linearGradient id="temple-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".3" stop-color="#f4d27a"/><stop offset=".6" stop-color="#e3b448"/><stop offset="1" stop-color="#80591a"/></linearGradient>
+  <linearGradient id="temple-col" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#fffdf7"/><stop offset=".45" stop-color="#f4ead5"/><stop offset="1" stop-color="#c9b588"/></linearGradient>
+  <linearGradient id="temple-stone" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#d8c494"/></linearGradient>
+  <linearGradient id="temple-inner" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe6a0"/><stop offset="1" stop-color="#e3a33a"/></linearGradient>
+  <radialGradient id="temple-shadow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#000" stop-opacity=".4"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+</defs>
+<circle cx="32" cy="27" r="31" fill="url(#temple-glow)"/>
+<path d="M32 2V9M14 8L18 13M50 8L46 13M5 22H11M53 22H59" stroke="#fff2c2" stroke-width="1.6" stroke-linecap="round" opacity=".85"/>
+<ellipse cx="32" cy="58" rx="30" ry="5" fill="url(#temple-shadow)"/>
+<path d="M9 27H55V44H9z" fill="url(#temple-inner)" stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="11.5" y="27" width="5" height="17" fill="url(#temple-col)" stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M12.9 28.5V42.5" stroke="#fff" stroke-width="1" opacity=".9"/><rect x="20.5" y="27" width="5" height="17" fill="url(#temple-col)" stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M21.9 28.5V42.5" stroke="#fff" stroke-width="1" opacity=".9"/><rect x="29.5" y="27" width="5" height="17" fill="url(#temple-col)" stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M30.9 28.5V42.5" stroke="#fff" stroke-width="1" opacity=".9"/><rect x="38.5" y="27" width="5" height="17" fill="url(#temple-col)" stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M39.9 28.5V42.5" stroke="#fff" stroke-width="1" opacity=".9"/><rect x="47.5" y="27" width="5" height="17" fill="url(#temple-col)" stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M48.9 28.5V42.5" stroke="#fff" stroke-width="1" opacity=".9"/>
+<path d="M7 44H57V48H7z" fill="url(#temple-stone)" stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M4.5 48H59.5V52H4.5z" fill="url(#temple-stone)" stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M2 52H62V56.5H2z" fill="url(#temple-stone)" stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M7 22.5H57V27.5H7z" fill="url(#temple-gold)" stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M9 23.8H55" stroke="#fff6d6" stroke-width="1" stroke-linecap="round" opacity=".9"/>
+<path d="M5 22.5L32 9L59 22.5z" fill="url(#temple-gold)" stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M14.5 20.5L32 12L49.5 20.5z" fill="#b07d22" opacity=".55"/>
+<path d="M32 13.5L34 17.2L32 20.5L30 17.2z" fill="#fff6d6" stroke="#2b2340" stroke-width="1"/>
+<path d="M10 21L32 10.2" stroke="#fff6d6" stroke-width="1.2" stroke-linecap="round" opacity=".95"/>
+<path d="M32 9V4.5" stroke="#2b2340" stroke-width="3.6" stroke-linecap="round"/>
+<path d="M32 9V4.5" stroke="#f4d27a" stroke-width="1.6" stroke-linecap="round"/>
+<circle cx="32" cy="3.8" r="1.8" fill="#fff3c4" stroke="#2b2340" stroke-width="1"/>
+</svg>

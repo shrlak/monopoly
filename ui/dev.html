@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#141a33">
+<title>약속의 땅 — UI 놀이터</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./ui.css">
+<link rel="stylesheet" href="./fx.css" onerror="void 0">
+<style>
+  html, body { margin: 0; background: #141a33; color: #f4ead5; min-height: 100%; }
+  #dev { position: fixed; right: 6px; top: 50%; transform: translateY(-50%); z-index: 9999; font: 12px system-ui, sans-serif; }
+  #dev > button.tg { width: 30px; height: 30px; border-radius: 50%; border: 0; background: #e3b448; color: #000; font-weight: 800; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+  #dev .box { display: none; flex-direction: column; gap: 4px; margin-top: 6px; padding: 8px; border-radius: 12px; background: rgba(0,0,0,.85); max-height: 80vh; overflow: auto; }
+  #dev.open .box { display: flex; }
+  #dev .box button { border: 0; border-radius: 8px; padding: 6px 8px; background: #2f3b73; color: #fff; cursor: pointer; text-align: left; }
+  #dev .box button.sim { background: #e3b448; color: #000; font-weight: 700; }
+  #dev .box b { color: #e3b448; margin-top: 4px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="dev"><button class="tg" onclick="this.parentNode.classList.toggle('open')" title="장면 바꾸기">⚙</button>
+  <div class="box">
+    <b>장면</b>
+    <button onclick="dev.scene('home')">홈</button>
+    <button onclick="dev.scene('lobbyHost')">대기실 (방장)</button>
+    <button onclick="dev.scene('lobbyGuest')">대기실 (참가자)</button>
+    <button onclick="dev.scene('roll')">내 차례 — 굴리기</button>
+    <button onclick="dev.scene('buy')">땅 사기</button>
+    <button onclick="dev.scene('auction')">경매</button>
+    <button onclick="dev.scene('wilderness')">광야</button>
+    <button onclick="dev.scene('debt')">빚</button>
+    <button onclick="dev.scene('trade')">거래 제안 받음</button>
+    <button onclick="dev.scene('others')">다른 사람 차례 (오프라인)</button>
+    <button onclick="dev.scene('done')">차례 넘기기</button>
+    <button onclick="dev.scene('end')">게임 끝</button>
+    <b>애니메이션</b>
+    <button class="sim" onclick="dev.simulate()">▶ 이벤트 재생</button>
+    <button onclick="dev.emote()">이모티콘 받기</button>
+    <button onclick="dev.toggleBots()">봇 자동 진행 켜기/끄기</button>
+  </div>
+</div>
+<script src="../web/board-data.js"></script>
+<script src="../web/config.js"></script>
+<script src="../guide/guide.js" onerror="void 0"></script>
+<script src="./fx.js" onerror="void 0"></script>
+<script src="./ui.js"></script>
+<script>
+// ---------------------------------------------------------------------------
+// Fake server: just enough rules to click through every screen offline.
+// ---------------------------------------------------------------------------
+(function () {
+  const B = window.BOARD;
+  const COLORS = B.PLAYER_COLORS;
+  const clone = (o) => JSON.parse(JSON.stringify(o));
+  let V = null, evId = 100, bots = true, botTimer = null;
+  const now = () => Date.now();
+  const ev = (type, f) => { V.events.push(Object.assign({ id: ++evId, at: now(), type }, f)); if (V.events.length > 40) V.events.splice(0, V.events.length - 40); };
+  const P = (id) => V.players.find((p) => p.id === id);
+  const live = () => V.players.filter((p) => !p.bankrupt);
+  function basePlayers(n) {
+    const names = ["나", "은혜", "다윗", "한나", "요셉", "에스더"];
+    const toks = Object.keys(B.TOKENS);
+    return names.slice(0, n).map((name, i) => ({ id: "p" + (i + 1), name, tokenKey: toks[i], color: COLORS[i], seat: i, cash: 1600, pos: 0,
+      inWilderness: false, wildernessTries: 0, freeCards: 0, bankrupt: false, ready: i % 2 === 0, online: true, isHost: i === 0, emote: null }));
+  }
+  function baseView(phase, me) {
+    return { code: "SHALM", v: 1, phase, serverNow: now(), hostId: "p1", meId: me || "p1",
+      settings: { startMoney: 1600, roundLimit: 15, auction: true, pot: true, evenBuild: true },
+      players: basePlayers(phase === "lobby" ? 3 : 4), squares: {}, turn: null, pendingBuy: null, auction: null, debt: null,
+      trades: [], pot: 0, decks: { grace: 14, word: 14 }, events: [], result: null };
+  }
+  function gameView() {
+    const v = baseView("playing");
+    v.players[0].pos = 3; v.players[0].cash = 1240; v.players[0].freeCards = 1;
+    v.players[1].pos = 12; v.players[1].cash = 980;
+    v.players[2].pos = 12; v.players[2].cash = 1510;
+    v.players[3].pos = 21; v.players[3].cash = 760;
+    v.squares = {
+      1: { ownerId: "p1", level: 2, mortgaged: false }, 3: { ownerId: "p1", level: 2, mortgaged: false },
+      6: { ownerId: "p2", level: 0, mortgaged: false }, 7: { ownerId: "p2", level: 0, mortgaged: true },
+      5: { ownerId: "p3", level: 0, mortgaged: false }, 10: { ownerId: "p3", level: 1, mortgaged: false }, 12: { ownerId: "p3", level: 1, mortgaged: false }, 13: { ownerId: "p3", level: 1, mortgaged: false },
+      19: { ownerId: "p4", level: 0, mortgaged: false }, 26: { ownerId: "p1", level: 0, mortgaged: false },
+      28: { ownerId: "p2", level: 5, mortgaged: false }, 29: { ownerId: "p2", level: 4, mortgaged: false }, 31: { ownerId: "p2", level: 4, mortgaged: false },
+      35: { ownerId: "p4", level: 0, mortgaged: false }, 11: { ownerId: "p1", level: 0, mortgaged: false },
+    };
+    v.pot = 120;
+    v.turn = { playerId: "p1", stage: "roll", doubles: 0, round: 4 };
+    v.events = [{ id: ++evId, at: now(), type: "turn", playerId: "p1", round: 4 }];
+    return v;
+  }
+  function send() { V.v++; V.serverNow = now(); const c = clone(V); UI.render(c); return { ok: true, view: c }; }
+  const err = (m) => { return { ok: false, error: m }; };
+  const delay = (r) => new Promise((res) => setTimeout(() => res(r), 250));
+
+  // movement + landing
+  function moveBy(p, steps, kind) {
+    const path = [];
+    let pos = p.pos;
+    for (let k = 0; k < steps; k++) { pos = (pos + 1) % 36; path.push(pos); if (pos === 0) { p.cash += 200; } }
+    ev("move", { playerId: p.id, from: p.pos, to: pos, path, kind: kind || "walk" });
+    if (path.includes(0)) ev("salary", { playerId: p.id, amount: 200 });
+    p.pos = pos;
+    land(p);
+  }
+  function land(p) {
+    const q = B.SQUARES[p.pos];
+    const st = V.squares[p.pos];
+    if (["property", "road", "utility"].includes(q.type)) {
+      if (!st) { V.turn.stage = "buy"; V.pendingBuy = { square: p.pos, price: q.price }; return; }
+      if (st.ownerId !== p.id && !st.mortgaged) {
+        const amt = q.type === "property" ? q.rent[st.level] : q.type === "road" ? 30 : 40;
+        pay(p, P(st.ownerId), amt, () => ev("rent", { fromId: p.id, toId: st.ownerId, square: p.pos, amount: amt }));
+        return;
+      }
+    } else if (q.type === "card") {
+      const deck = B.DECKS[q.deck].cards;
+      const card = deck[Math.floor(Math.random() * deck.length)];
+      ev("card", { playerId: p.id, deck: q.deck, cardId: card.id });
+      if (card.effect.type === "money") { p.cash += card.effect.amount; ev("pay", card.effect.amount > 0 ? { fromId: null, toId: p.id, amount: card.effect.amount, reason: "card" } : { fromId: p.id, toId: null, amount: -card.effect.amount, reason: "card" }); }
+    } else if (q.type === "tax") {
+      pay(p, null, q.amount, () => { ev("pay", { fromId: p.id, toId: null, amount: q.amount, reason: "tax" }); V.pot += q.amount; });
+      return;
+    } else if (q.type === "whale") {
+      ev("wilderness", { playerId: p.id, reason: "whale" });
+      ev("move", { playerId: p.id, from: p.pos, to: 9, path: [9], kind: "jump" });
+      p.pos = 9; p.inWilderness = true;
+    } else if (q.type === "sabbath" && V.pot) {
+      ev("pay", { fromId: null, toId: p.id, amount: V.pot, reason: "pot" }); p.cash += V.pot; V.pot = 0;
+    }
+    V.turn.stage = "done";
+  }
+  function pay(p, to, amt, emit) {
+    if (p.cash < amt) { V.debt = { playerId: p.id, amount: amt, toId: to ? to.id : null, reason: "rent" }; V.turn.stage = "debt"; ev("debt", { playerId: p.id, amount: amt, toId: to ? to.id : null }); return; }
+    p.cash -= amt; if (to) to.cash += amt; emit(); V.turn.stage = "done";
+  }
+  function nextTurn() {
+    const order = live();
+    const i = order.findIndex((p) => p.id === V.turn.playerId);
+    const n = order[(i + 1) % order.length];
+    if ((i + 1) % order.length === 0) V.turn.round++;
+    V.turn = { playerId: n.id, stage: n.inWilderness ? "wilderness" : "roll", doubles: 0, round: V.turn.round };
+    V.pendingBuy = null;
+    ev("turn", { playerId: n.id, round: V.turn.round });
+    scheduleBot();
+  }
+  function doRoll(p) {
+    const d1 = 1 + Math.floor(Math.random() * 6), d2 = 1 + Math.floor(Math.random() * 6);
+    ev("roll", { playerId: p.id, d1, d2, doubles: d1 === d2 });
+    if (V.turn.stage === "wilderness") {
+      if (d1 !== d2) { p.wildernessTries++; V.turn.stage = "done"; return; }
+      p.inWilderness = false; p.wildernessTries = 0; ev("leaveWilderness", { playerId: p.id, how: "doubles" });
+    }
+    moveBy(p, d1 + d2);
+  }
+  function scheduleBot() {
+    clearTimeout(botTimer);
+    if (!bots || !V || V.phase !== "playing" || !V.turn || V.turn.playerId === V.meId) return;
+    botTimer = setTimeout(() => {
+      const p = P(V.turn.playerId);
+      if (!p || V.turn.playerId === V.meId) return;
+      if (V.turn.stage === "roll" || V.turn.stage === "wilderness") { doRoll(p); send(); scheduleBot(); return; }
+      if (V.turn.stage === "buy") { if (p.cash > V.pendingBuy.price + 200) { const i = V.pendingBuy.square; p.cash -= V.pendingBuy.price; V.squares[i] = { ownerId: p.id, level: 0, mortgaged: false }; ev("buy", { playerId: p.id, square: i, price: B.SQUARES[i].price }); } V.pendingBuy = null; V.turn.stage = "done"; send(); scheduleBot(); return; }
+      if (V.turn.stage === "debt") { p.cash += 500; V.debt = null; V.turn.stage = "done"; send(); scheduleBot(); return; }
+      if (V.turn.stage === "done") { nextTurn(); send(); }
+    }, 3200);
+  }
+
+  const api = {
+    create: (name, tokenKey) => { V = baseView("lobby"); V.players[0].name = name || "나"; if (tokenKey) V.players[0].tokenKey = tokenKey; return delay(send()); },
+    join: (code, name) => { V = baseView("lobby", "p2"); V.code = code; V.players[1].name = name || "은혜"; return delay(send()); },
+    ready: (b) => { P(V.meId).ready = !!b; return delay(send()); },
+    pickToken: (k) => { if (V.players.some((p) => p.tokenKey === k && p.id !== V.meId)) return delay(err("다른 사람이 고른 말이에요")); P(V.meId).tokenKey = k; return delay(send()); },
+    settings: (s) => { Object.assign(V.settings, s); return delay(send()); },
+    kick: (id) => { V.players = V.players.filter((p) => p.id !== id); return delay(send()); },
+    start: () => { const g = gameView(); g.events = []; V = g; ev("start", {}); ev("turn", { playerId: "p1", round: 1 }); V.squares = {}; V.players.forEach((p) => { p.pos = 0; p.cash = V.settings.startMoney; }); return delay(send()); },
+    leave: () => { V = null; UI.render(null, {}); return delay({ ok: true }); },
+    home: () => { V = null; UI.render(null, {}); return Promise.resolve({ ok: true }); },
+    roll: () => { if (!V.turn || V.turn.playerId !== V.meId) return delay(err("내 차례가 아니에요")); doRoll(P(V.meId)); return delay(send()); },
+    buy: () => { const me = P(V.meId), pb = V.pendingBuy; if (me.cash < pb.price) return delay(err("달란트가 부족해요")); me.cash -= pb.price; V.squares[pb.square] = { ownerId: me.id, level: 0, mortgaged: false }; ev("buy", { playerId: me.id, square: pb.square, price: pb.price }); V.pendingBuy = null; V.turn.stage = "done"; return delay(send()); },
+    decline: () => { const sq = V.pendingBuy.square; V.pendingBuy = null; if (V.settings.auction) { V.turn.stage = "auction"; V.auction = { square: sq, highBid: 0, highBidderId: null, endsAt: now() + 12000, passed: [] }; ev("auctionStart", { square: sq }); setTimeout(() => { if (V && V.auction) { V.auction.highBid = 30; V.auction.highBidderId = "p3"; V.auction.endsAt = now() + 12000; ev("bid", { playerId: "p3", amount: 30 }); send(); } }, 2500); } else V.turn.stage = "done"; return delay(send()); },
+    bid: (n) => { const a = V.auction; if (!a) return delay(err("경매 중이 아니에요")); if (n <= a.highBid) return delay(err("더 높게 불러 주세요")); a.highBid = n; a.highBidderId = V.meId; a.endsAt = now() + 12000; ev("bid", { playerId: V.meId, amount: n }); return delay(send()); },
+    passBid: () => { const a = V.auction; if (!a) return delay(err("경매 중이 아니에요")); a.passed.push(V.meId); ev("auctionEnd", { square: a.square, winnerId: a.highBidderId, amount: a.highBid }); if (a.highBidderId) { V.squares[a.square] = { ownerId: a.highBidderId, level: 0, mortgaged: false }; P(a.highBidderId).cash -= a.highBid; ev("pay", { fromId: a.highBidderId, toId: null, amount: a.highBid, reason: "auction" }); } V.auction = null; V.turn.stage = "done"; return delay(send()); },
+    payFine: () => { const me = P(V.meId); me.cash -= 50; me.inWilderness = false; ev("pay", { fromId: me.id, toId: null, amount: 50, reason: "fine" }); ev("leaveWilderness", { playerId: me.id, how: "fine" }); V.turn.stage = "roll"; return delay(send()); },
+    useCard: () => { const me = P(V.meId); me.freeCards--; me.inWilderness = false; ev("leaveWilderness", { playerId: me.id, how: "card" }); V.turn.stage = "roll"; return delay(send()); },
+    build: (i) => { const st = V.squares[i]; const g = B.GROUPS[B.SQUARES[i].group]; st.level++; P(V.meId).cash -= g.build; ev("build", { playerId: V.meId, square: i, level: st.level }); ev("pay", { fromId: V.meId, toId: null, amount: g.build, reason: "build" }); return delay(send()); },
+    sell: (i) => { const st = V.squares[i]; const g = B.GROUPS[B.SQUARES[i].group]; st.level--; P(V.meId).cash += g.build / 2; ev("sell", { playerId: V.meId, square: i, level: st.level }); return delay(send()); },
+    mortgage: (i) => { V.squares[i].mortgaged = true; P(V.meId).cash += B.SQUARES[i].mortgage; ev("mortgage", { playerId: V.meId, square: i }); return delay(send()); },
+    unmortgage: (i) => { V.squares[i].mortgaged = false; P(V.meId).cash -= Math.ceil(B.SQUARES[i].mortgage * 1.1); ev("unmortgage", { playerId: V.meId, square: i }); return delay(send()); },
+    payDebt: () => { const me = P(V.meId), d = V.debt; if (me.cash < d.amount) return delay(err("아직 달란트가 모자라요")); me.cash -= d.amount; if (d.toId) P(d.toId).cash += d.amount; ev("pay", { fromId: me.id, toId: d.toId, amount: d.amount, reason: "debt" }); V.debt = null; V.turn.stage = "done"; return delay(send()); },
+    bankrupt: () => { const me = P(V.meId); me.bankrupt = true; ev("bankrupt", { playerId: me.id, toId: V.debt && V.debt.toId }); V.debt = null; Object.keys(V.squares).forEach((k) => { if (V.squares[k].ownerId === me.id) delete V.squares[k]; }); nextTurn(); return delay(send()); },
+    proposeTrade: (toId, give, get) => { V.trades.push({ id: "t" + (++evId), fromId: V.meId, toId, give, get, at: now() }); ev("tradeOffer", { tradeId: "t" + evId, fromId: V.meId, toId }); return delay(send()); },
+    respondTrade: (id, accept) => { const t = V.trades.find((x) => x.id === id); V.trades = V.trades.filter((x) => x.id !== id); if (t && accept) { (t.give.squares || []).forEach((i) => { V.squares[i].ownerId = t.toId; }); (t.get.squares || []).forEach((i) => { V.squares[i].ownerId = t.fromId; }); P(t.fromId).cash += (t.get.money || 0) - (t.give.money || 0); P(t.toId).cash += (t.give.money || 0) - (t.get.money || 0); ev("trade", { fromId: t.fromId, toId: t.toId, give: t.give, get: t.get }); } else ev("tradeDeclined", { tradeId: id }); return delay(send()); },
+    cancelTrade: (id) => { V.trades = V.trades.filter((x) => x.id !== id); return delay(send()); },
+    endTurn: () => { nextTurn(); return delay(send()); },
+    skipTurn: () => { nextTurn(); return delay(send()); },
+    endGame: () => { dev.scene("end"); return delay({ ok: true }); },
+    restart: () => { dev.scene("lobbyHost"); return delay({ ok: true }); },
+    claimHost: () => { V.hostId = V.meId; return delay(send()); },
+    emote: (e) => { P(V.meId).emote = { emoji: e, at: now() }; return delay(send()); },
+    serverTime: () => now(),
+    lang: () => "ko",
+    lastSession: () => null,
+  };
+  // the real app wraps every call to toast errors; do the same here
+  Object.keys(api).forEach((k) => { const f = api[k]; if (k === "serverTime" || k === "lang" || k === "lastSession") return; api[k] = async (...a) => { const r = await f(...a); if (r && r.ok === false && r.error) UI.toast(r.error); return r; }; });
+
+  UI.init(document.getElementById("app"), api, window.THEME, window.GUIDE || null);
+
+  const scenes = {
+    home() { V = null; UI.render(null, { code: "" }); },
+    lobbyHost() { V = baseView("lobby"); V.players[2].online = false; send(); },
+    lobbyGuest() { V = baseView("lobby", "p2"); V.players[1].ready = false; send(); },
+    roll() { V = gameView(); send(); },
+    buy() { V = gameView(); V.players[0].pos = 24; V.turn.stage = "buy"; V.pendingBuy = { square: 24, price: 250 }; send(); },
+    auction() { V = gameView(); V.players[0].pos = 24; V.turn.stage = "auction"; V.auction = { square: 24, highBid: 120, highBidderId: "p2", endsAt: now() + 9000, passed: ["p4"] }; send(); },
+    wilderness() { V = gameView(); V.players[0].pos = 9; V.players[0].inWilderness = true; V.players[0].wildernessTries = 1; V.turn.stage = "wilderness"; send(); },
+    debt() { V = gameView(); V.players[0].cash = 40; V.players[0].pos = 29; V.turn.stage = "debt"; V.debt = { playerId: "p1", amount: 375, toId: "p2", reason: "rent" }; send(); },
+    trade() { V = gameView(); V.trades = [{ id: "t1", fromId: "p3", toId: "p1", give: { squares: [10, 5], money: 100, cards: 0 }, get: { squares: [26], money: 0, cards: 1 }, at: now() }]; send(); },
+    others() { V = gameView(); V.turn = { playerId: "p2", stage: "roll", doubles: 0, round: 4 }; V.players[1].online = false; send(); },
+    done() { V = gameView(); V.turn.stage = "done"; send(); },
+    end() {
+      if (!V || V.phase === "lobby") V = gameView();
+      V.phase = "ended"; V.turn = null;
+      V.result = { winnerId: "p2", reason: "roundLimit", ranking: [{ id: "p2", worth: 4210, cash: 980 }, { id: "p1", worth: 3120, cash: 1240 }, { id: "p3", worth: 2890, cash: 1510 }, { id: "p4", worth: 1220, cash: 760 }] };
+      ev("end", { winnerId: "p2", reason: "roundLimit" });
+      send();
+    },
+  };
+  // scripted animation run: roll → walk → card → rent → build → next turn
+  function simulate() {
+    if (!V || V.phase !== "playing") { V = gameView(); send(); }
+    const me = P("p1");
+    V.turn = { playerId: "p1", stage: "roll", doubles: 0, round: V.turn ? V.turn.round : 4 };
+    me.pos = 14;
+    send();
+    setTimeout(() => {
+      ev("roll", { playerId: "p1", d1: 2, d2: 4, doubles: false });
+      const path = [15, 16, 17, 18, 19, 20];
+      ev("move", { playerId: "p1", from: 14, to: 20, path, kind: "walk" });
+      me.pos = 20;
+      ev("card", { playerId: "p1", deck: "word", cardId: "w2" });
+      ev("move", { playerId: "p1", from: 20, to: 17, path: [19, 18, 17], kind: "back" });
+      me.pos = 17;
+      V.squares[17] = { ownerId: "p3", level: 0, mortgaged: false };
+      ev("rent", { fromId: "p1", toId: "p3", square: 17, amount: 13 });
+      me.cash -= 13; P("p3").cash += 13;
+      ev("salary", { playerId: "p2", amount: 200 }); P("p2").cash += 200;
+      V.squares[3].level = 3;
+      ev("build", { playerId: "p1", square: 3, level: 3 });
+      ev("pay", { fromId: "p1", toId: null, amount: 50, reason: "build" }); me.cash -= 50;
+      ev("buy", { playerId: "p4", square: 33 - 1, price: 180 }); V.squares[32] = { ownerId: "p4", level: 0, mortgaged: false }; P("p4").cash -= 180;
+      V.turn = { playerId: "p2", stage: "roll", doubles: 0, round: V.turn.round };
+      ev("turn", { playerId: "p2", round: V.turn.round });
+      send();
+    }, 400);
+  }
+  window.dev = {
+    scene(n) { clearTimeout(botTimer); (scenes[n] || scenes.home)(); },
+    simulate,
+    emote() { if (!V) return; const p = V.players[1]; p.emote = { emoji: ["🙏", "🔥", "😂", "👏"][Math.floor(Math.random() * 4)], at: now() }; send(); },
+    toggleBots() { bots = !bots; UI.toast(bots ? "봇 자동 진행 켜짐" : "봇 자동 진행 꺼짐"); scheduleBot(); },
+    get view() { return V; },
+  };
+  const s = new URLSearchParams(location.search).get("scene");
+  dev.scene(s || "home");
+})();
+</script>
+</body>
+</html>

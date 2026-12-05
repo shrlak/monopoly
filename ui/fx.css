@@ -1,0 +1,273 @@
+/* 약속의 땅 — FX styles. All effects live in .fx-layer (fixed, never blocks taps) except the token shadow. */
+.fx-layer {
+  position: fixed; inset: 0; z-index: 9000;
+  pointer-events: none; overflow: hidden;
+  contain: layout style;
+  -webkit-user-select: none; user-select: none;
+}
+.fx-layer > * { position: absolute; left: 0; top: 0; pointer-events: none; }
+
+/* ---------- dice ---------- */
+.fx-dice-stage { width: 0; height: 0; perspective-origin: 50% 50%; will-change: opacity; }
+.fx-dice-plane { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-style: preserve-3d; }
+.fx-die, .fx-die-shadow, .fx-die-glow { position: absolute; left: 0; top: 0; }
+.fx-die { transform-style: preserve-3d; will-change: transform; }
+.fx-die-face, .fx-die-core {
+  position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+  border-radius: 17%;
+}
+.fx-die-core { background: #e9dfc8; border-radius: 8%; transform-style: preserve-3d; width: 96%; height: 96%; left: 2%; top: 2%; }
+.fx-die-face {
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  background:
+    radial-gradient(circle at 30% 24%, rgba(255,255,255,.9), rgba(255,255,255,0) 55%),
+    linear-gradient(150deg, #fffdf7 0%, #f6efdf 55%, #e8ddc5 100%);
+  box-shadow: inset 0 0 0 1px rgba(90,70,40,.10), inset 0 calc(var(--s) * -0.05) calc(var(--s) * 0.1) rgba(80,60,30,.16),
+              inset 0 calc(var(--s) * 0.03) calc(var(--s) * 0.06) rgba(255,255,255,.8);
+  overflow: hidden;
+}
+.fx-pip {
+  position: absolute; width: 19%; height: 19%; margin: -9.5% 0 0 -9.5%; border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #4a4552 0%, #1d1a24 60%, #0c0a10 100%);
+  box-shadow: inset 0 1px 2px rgba(0,0,0,.6), 0 1px 0 rgba(255,255,255,.7);
+}
+.fx-pip-one { width: 27%; height: 27%; margin: -13.5% 0 0 -13.5%; background: radial-gradient(circle at 40% 35%, #e8505a 0%, #b81e2c 60%, #7d0f19 100%); }
+.fx-pip-red { background: radial-gradient(circle at 40% 35%, #e8505a 0%, #b81e2c 60%, #7d0f19 100%); }
+.fx-die-shade { position: absolute; inset: 0; background: #2a1f14; opacity: 0; border-radius: inherit; }
+.fx-die-shadow {
+  border-radius: 34%;
+  background: radial-gradient(closest-side, rgba(10,8,20,.75), rgba(10,8,20,.35) 55%, rgba(10,8,20,0) 100%);
+  will-change: transform, opacity;
+}
+.fx-die-glow {
+  border-radius: 50%; opacity: 0;
+  background: radial-gradient(closest-side, rgba(255,214,110,.85), rgba(227,180,72,.4) 45%, rgba(227,180,72,0) 100%);
+}
+.fx-die-gold .fx-die-face {
+  box-shadow: inset 0 0 0 2px rgba(227,180,72,.9), inset 0 0 calc(var(--s) * 0.2) rgba(255,210,100,.55),
+              inset 0 calc(var(--s) * -0.05) calc(var(--s) * 0.1) rgba(80,60,30,.16);
+}
+.fx-double {
+  font: 800 clamp(26px, 8vw, 40px)/1 "Gowun Batang", "Noto Sans KR", serif;
+  color: #ffe08a; letter-spacing: .04em; white-space: nowrap;
+  text-shadow: 0 0 10px rgba(255,200,80,.85), 0 2px 0 #8a5a12, 0 4px 12px rgba(0,0,0,.5);
+  -webkit-text-stroke: 1px rgba(110,70,10,.6);
+}
+
+/* ---------- token hop ---------- */
+.fx-token-shadow {
+  position: absolute; left: 0; top: 0; pointer-events: none; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(15,10,25,.7), rgba(15,10,25,0));
+  will-change: transform, opacity;
+}
+
+/* ---------- shared bits ---------- */
+.fx-dust {
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 40%, rgba(250,240,215,.95), rgba(214,196,160,.6) 55%, rgba(214,196,160,0) 100%);
+  will-change: transform, opacity;
+}
+.fx-dust-dark { background: radial-gradient(circle at 40% 40%, rgba(120,95,70,.9), rgba(70,55,45,.5) 55%, rgba(70,55,45,0) 100%); }
+.fx-ring { border-radius: 50%; border: 3px solid rgba(255,230,160,.9); will-change: transform, opacity; }
+.fx-ring-gold { border-color: #f3cf6b; box-shadow: 0 0 10px rgba(243,207,107,.7); }
+.fx-ring-dark { border-color: rgba(40,25,30,.75); border-width: 4px; }
+.fx-ring-light { border-color: rgba(255,248,220,.95); box-shadow: 0 0 18px rgba(255,236,170,.9), inset 0 0 12px rgba(255,236,170,.7); }
+.fx-spark {
+  width: 8px; height: 8px;
+  background: radial-gradient(circle, #fffbe6 0%, #ffd768 45%, rgba(255,215,104,0) 72%);
+  clip-path: polygon(50% 0, 62% 38%, 100% 50%, 62% 62%, 50% 100%, 38% 62%, 0 50%, 38% 38%);
+  will-change: transform, opacity;
+}
+.fx-float {
+  font: 800 18px/1 "Noto Sans KR", system-ui, sans-serif; white-space: nowrap;
+  padding: 4px 9px; border-radius: 999px; will-change: transform, opacity;
+  box-shadow: 0 3px 10px rgba(0,0,0,.35);
+}
+.fx-float.fx-pos { color: #1c3b18; background: linear-gradient(180deg, #fff6cf, #f1cf68); border: 1px solid #b8892a; }
+.fx-float.fx-neg { color: #fff1ee; background: linear-gradient(180deg, #c8484f, #8f1f2a); border: 1px solid #5f1018; }
+.fx-cash-up { color: #2f8a4c !important; transition: color .2s; }
+.fx-cash-down { color: #c0392b !important; transition: color .2s; }
+
+/* ---------- coins ---------- */
+.fx-coin {
+  width: 22px; height: 22px; border-radius: 50%; overflow: hidden;
+  background: radial-gradient(circle at 34% 30%, #fff4c4 0%, #f5d36a 28%, #e0a92e 62%, #a8701a 100%);
+  box-shadow: inset 0 0 0 2px rgba(160,105,20,.85), inset 0 0 0 4px rgba(255,236,170,.55), 0 2px 4px rgba(0,0,0,.35);
+  will-change: transform, opacity;
+}
+.fx-coin-face {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font: 800 11px/1 "Gowun Batang", Georgia, serif; font-style: normal; color: rgba(120,75,10,.8);
+  text-shadow: 0 1px 0 rgba(255,240,190,.8);
+}
+.fx-coin-shine {
+  position: absolute; top: -20%; left: -60%; width: 40%; height: 140%;
+  background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.85), rgba(255,255,255,0));
+  transform: rotate(25deg); animation: fx-coin-shine .7s linear infinite;
+}
+@keyframes fx-coin-shine { from { transform: translateX(0) rotate(25deg); } to { transform: translateX(380%) rotate(25deg); } }
+
+/* ---------- card ---------- */
+.fx-card-dim {
+  inset: 0; width: 100%; height: 100%; opacity: 0;
+  background: radial-gradient(ellipse at 50% 45%, rgba(10,12,30,.25), rgba(10,12,30,.62));
+}
+.fx-card-pile { will-change: transform, opacity; opacity: 0; }
+.fx-card-mini { position: absolute; inset: 0; border-radius: 8%/5.6%; box-shadow: 0 2px 5px rgba(0,0,0,.4); }
+.fx-card-wrap {
+  pointer-events: auto !important; cursor: pointer; perspective: 1100px;
+  transform-origin: 50% 50%; will-change: transform, opacity;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.fx-card { position: absolute; inset: 0; transform-style: preserve-3d; will-change: transform; }
+.fx-card-face {
+  position: absolute; inset: 0; border-radius: calc(var(--cw) * 0.07);
+  backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: hidden;
+  box-shadow: 0 calc(var(--cw) * 0.06) calc(var(--cw) * 0.14) rgba(0,0,0,.5), 0 2px 4px rgba(0,0,0,.3);
+}
+.fx-back { overflow: hidden; }
+.fx-back-fallback { position: absolute; inset: 0; }
+.fx-back-grace .fx-back-fallback {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(255,226,150,.35), rgba(255,226,150,0) 45%),
+    repeating-linear-gradient(45deg, rgba(255,240,200,.08) 0 6px, rgba(0,0,0,0) 6px 12px),
+    linear-gradient(160deg, #8a3d1f, #5d2414 60%, #3e170c);
+  color: #f3cf6b;
+}
+.fx-back-word .fx-back-fallback {
+  background:
+    radial-gradient(circle at 50% 50%, rgba(160,190,255,.3), rgba(160,190,255,0) 45%),
+    repeating-linear-gradient(-45deg, rgba(220,230,255,.07) 0 6px, rgba(0,0,0,0) 6px 12px),
+    linear-gradient(160deg, #26356f, #18214a 60%, #0e1430);
+  color: #e3b448;
+}
+.fx-back-frame { position: absolute; inset: 7%; border: 2px solid currentColor; border-radius: 6%; opacity: .75; }
+.fx-back-emblem { position: absolute; left: 50%; top: 50%; width: 46%; transform: translate(-50%,-50%); }
+.fx-back-emblem svg, .fx-card-emblem svg { display: block; width: 100%; height: auto; }
+.fx-back-art { position: absolute; inset: 0; background-size: cover; background-position: center; background-repeat: no-repeat; }
+.fx-card-backface { transform: rotateY(0deg); }
+.fx-card-front {
+  transform: rotateY(180deg);
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  padding: calc(var(--cw) * 0.07) calc(var(--cw) * 0.08) calc(var(--cw) * 0.06);
+  box-sizing: border-box; color: #2b2340;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255,255,255,.6), rgba(255,255,255,0) 60%),
+    radial-gradient(circle at 15% 85%, rgba(160,120,60,.14), rgba(160,120,60,0) 40%),
+    radial-gradient(circle at 85% 20%, rgba(160,120,60,.10), rgba(160,120,60,0) 35%),
+    linear-gradient(170deg, #fbf4e2, #f1e4c4 70%, #e6d3a8);
+}
+.fx-card-front::before {
+  content: ""; position: absolute; inset: calc(var(--cw) * 0.035); border-radius: calc(var(--cw) * 0.045);
+  border: 1.5px solid rgba(160,115,40,.55); box-shadow: inset 0 0 0 3px rgba(255,250,235,.6), inset 0 0 0 4px rgba(160,115,40,.25);
+  pointer-events: none;
+}
+.fx-card-head { position: relative; margin-top: calc(var(--cw) * 0.02); }
+.fx-card-deck {
+  display: inline-block; font: 700 calc(var(--cw) * 0.055)/1 "Noto Sans KR", sans-serif; letter-spacing: .12em;
+  padding: calc(var(--cw) * 0.022) calc(var(--cw) * 0.06); border-radius: 999px; color: #fff6dc;
+}
+.fx-deck-grace .fx-card-deck { background: linear-gradient(180deg, #a6532c, #6f2c16); }
+.fx-deck-word .fx-card-deck { background: linear-gradient(180deg, #33468c, #1b2656); }
+.fx-card-emblem { width: calc(var(--cw) * 0.2); margin: calc(var(--cw) * 0.06) 0 calc(var(--cw) * 0.03); }
+.fx-deck-grace .fx-card-emblem { color: #b0682c; }
+.fx-deck-word .fx-card-emblem { color: #34478c; }
+.fx-card-title {
+  font: 700 calc(var(--cw) * 0.1)/1.25 "Gowun Batang", serif; color: #2b2340;
+  margin-bottom: calc(var(--cw) * 0.045); word-break: keep-all;
+}
+.fx-card-text {
+  font: 400 calc(var(--cw) * 0.06)/1.55 "Noto Sans KR", sans-serif; color: #3d3450;
+  word-break: keep-all; flex: 0 1 auto;
+}
+.fx-card-badge {
+  margin-top: calc(var(--cw) * 0.05); font: 800 calc(var(--cw) * 0.058)/1 "Noto Sans KR", sans-serif;
+  color: #6a4510; background: linear-gradient(180deg, #fff1bf, #efcc6a); border: 1px solid #c3952f;
+  padding: calc(var(--cw) * 0.02) calc(var(--cw) * 0.05); border-radius: 999px;
+}
+.fx-card-ref {
+  margin-top: auto; padding-top: calc(var(--cw) * 0.04);
+  font: italic 400 calc(var(--cw) * 0.052)/1 "Gowun Batang", serif; color: #7a6136;
+}
+.fx-card-hint {
+  margin-top: calc(var(--cw) * 0.035); font: 400 calc(var(--cw) * 0.043)/1 "Noto Sans KR", sans-serif;
+  color: #8b7a5c; opacity: 0;
+}
+
+/* ---------- buildings & stamp ---------- */
+.fx-build { transform-origin: 50% 100%; will-change: transform, opacity; filter: drop-shadow(0 3px 3px rgba(0,0,0,.45)); }
+.fx-build img, .fx-build svg { display: block; width: 100%; height: 100%; }
+.fx-build-label {
+  transform: translate(-50%,0); white-space: nowrap; padding: 2px 8px; border-radius: 999px;
+  font: 700 11px/1.4 "Noto Sans KR", sans-serif; color: #fff6dc; background: rgba(20,26,51,.85);
+  border: 1px solid rgba(227,180,72,.7);
+}
+.fx-burst {
+  border-radius: 50%; will-change: transform, opacity;
+  background:
+    radial-gradient(circle, rgba(255,250,225,.95) 0%, rgba(255,232,160,.55) 18%, rgba(255,232,160,0) 45%),
+    repeating-conic-gradient(rgba(255,236,170,.55) 0deg 7deg, rgba(255,236,170,0) 7deg 22deg);
+  -webkit-mask: radial-gradient(circle, #000 25%, rgba(0,0,0,0) 70%);
+  mask: radial-gradient(circle, #000 25%, rgba(0,0,0,0) 70%);
+}
+.fx-seal { will-change: transform, opacity; }
+.fx-seal svg {
+  display: block; width: 100%; height: 100%;
+  filter: drop-shadow(0 0 1px rgba(0,0,0,.25));
+}
+.fx-seal::before {
+  content: ""; position: absolute; inset: 8%; border-radius: 50%;
+  background: radial-gradient(circle at 45% 40%, rgba(255,255,255,.25), rgba(255,255,255,0) 60%), var(--seal, #c0392b);
+  opacity: .22;
+}
+.fx-ink { border-radius: 50%; border: 3px solid #c0392b; will-change: transform, opacity; }
+
+/* ---------- banner ---------- */
+.fx-banner {
+  height: 58px; box-sizing: border-box; display: flex; align-items: center; justify-content: center;
+  transform: translate(-50%,-50%) translateX(-125vw);
+  will-change: transform; overflow: visible;
+  border-top: 2px solid var(--fx-edge); border-bottom: 2px solid var(--fx-edge);
+  background: var(--fx-bg);
+  box-shadow: 0 8px 22px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.25), inset 0 -2px 0 rgba(0,0,0,.2);
+}
+.fx-banner::before, .fx-banner::after { /* forked ribbon tails */
+  content: ""; position: absolute; top: 9px; width: 26px; height: 100%;
+  background: var(--fx-tail);
+}
+.fx-banner::before { left: -26px; clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 42% 50%); }
+.fx-banner::after { right: -26px; clip-path: polygon(0 0, 100% 0, 58% 50%, 100% 100%, 0 100%); }
+.fx-banner-text {
+  position: relative; z-index: 1; padding: 0 18px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+  font: 700 22px/1 "Gowun Batang", "Noto Sans KR", serif; letter-spacing: .03em; color: var(--fx-ink);
+  text-shadow: 0 1px 0 rgba(0,0,0,.25);
+}
+.fx-banner-shine {
+  position: absolute; inset: 0; overflow: hidden;
+}
+.fx-banner-shine::before {
+  content: ""; position: absolute; top: 0; left: -30%; width: 22%; height: 100%;
+  background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.45), rgba(255,255,255,0));
+  transform: skewX(-20deg); animation: fx-banner-shine 1.25s ease-in-out .25s 1 both;
+}
+@keyframes fx-banner-shine { from { transform: translateX(0) skewX(-20deg); } to { transform: translateX(650%) skewX(-20deg); } }
+.fx-tone-turn { --fx-bg: linear-gradient(180deg, #2c3a78, #1a2352); --fx-edge: #e3b448; --fx-tail: #121a3d; --fx-ink: #f6d77a; }
+.fx-tone-good { --fx-bg: linear-gradient(180deg, #3f9a6a, #23683f); --fx-edge: #f3cf6b; --fx-tail: #174a2c; --fx-ink: #fff7dc; }
+.fx-tone-bad  { --fx-bg: linear-gradient(180deg, #a3303d, #6e1824); --fx-edge: #e8b2a0; --fx-tail: #4e0f18; --fx-ink: #ffece6; }
+.fx-tone-info { --fx-bg: linear-gradient(180deg, #fbf3df, #e8d6ad); --fx-edge: #b8892a; --fx-tail: #c8ae78; --fx-ink: #2b2340; }
+.fx-tone-info .fx-banner-text { text-shadow: 0 1px 0 rgba(255,255,255,.6); }
+
+/* ---------- confetti ---------- */
+.fx-confetti { inset: 0; }
+.fx-rays {
+  border-radius: 50%; opacity: 0; will-change: transform, opacity;
+  background:
+    radial-gradient(circle, rgba(255,240,190,.45) 0%, rgba(255,240,190,0) 30%),
+    repeating-conic-gradient(rgba(255,226,150,.22) 0deg 6deg, rgba(255,226,150,0) 6deg 18deg);
+  -webkit-mask: radial-gradient(circle, #000 10%, rgba(0,0,0,0) 60%);
+  mask: radial-gradient(circle, #000 10%, rgba(0,0,0,0) 60%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fx-coin-shine, .fx-banner-shine::before { animation: none; }
+}

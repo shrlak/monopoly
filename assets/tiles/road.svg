@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>길</title>
+  <defs>
+    <linearGradient id="tile-road-land" x1="0" y1="20" x2="0" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#b9c483"/>
+      <stop offset="1" stop-color="#7f9150"/>
+    </linearGradient>
+    <linearGradient id="tile-road-path" x1="0" y1="18" x2="0" y2="62" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#efe1c0"/>
+      <stop offset="1" stop-color="#cdb58a"/>
+    </linearGradient>
+    <linearGradient id="tile-road-sign" x1="0" y1="10" x2="0" y2="26" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#c58a54"/>
+      <stop offset="1" stop-color="#8f5a30"/>
+    </linearGradient>
+  </defs>
+  <!-- ground -->
+  <path d="M4 26 C14 21 24 22 34 24 C44 26 52 22 60 20 L60 56 C60 59.3 57.3 62 54 62 L10 62 C6.7 62 4 59.3 4 56 Z" fill="url(#tile-road-land)" stroke="#2b2340" stroke-width="1.6" stroke-linejoin="round"/>
+  <!-- winding road -->
+  <path d="M41 23 C35 25 31 27 31 30 C31 34 42 35 42 40 C42 46 22 46 20 54 L19 62 L41 62 C40 57 43 53 50 50 C56 47.5 56 41 50 37.5 C46 35.5 41 34 41 31 C41 28.5 44 26 46 24 Z" fill="url(#tile-road-path)" stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round"/>
+  <!-- paving stones -->
+  <g fill="#b59d73" opacity="0.9">
+    <ellipse cx="36.5" cy="29.5" rx="1.6" ry="0.9"/>
+    <ellipse cx="41" cy="33" rx="1.8" ry="1"/>
+    <ellipse cx="46.5" cy="38" rx="2" ry="1.1"/>
+    <ellipse cx="45" cy="44" rx="2.2" ry="1.2"/>
+    <ellipse cx="36" cy="48.5" rx="2.4" ry="1.3"/>
+    <ellipse cx="30.5" cy="54" rx="2.6" ry="1.4"/>
+    <ellipse cx="34" cy="58.8" rx="2.8" ry="1.4"/>
+    <ellipse cx="25" cy="59" rx="2.2" ry="1.2"/>
+  </g>
+  <!-- distant hills -->
+  <path d="M6 26 C12 20 18 19 24 22.5" fill="none" stroke="#5f7344" stroke-width="1.4" stroke-linecap="round"/>
+  <!-- signpost -->
+  <g stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round">
+    <rect x="13" y="12" width="2.8" height="36" rx="1" fill="#7a4d2a"/>
+    <path d="M7 13.5 H24 L28 17 L24 20.5 H7 Z" fill="url(#tile-road-sign)"/>
+    <path d="M22 23 H6 L2.5 26.5 L6 30 H22 Z" fill="url(#tile-road-sign)"/>
+  </g>
+  <g stroke="#f4ead5" stroke-width="1.1" stroke-linecap="round" opacity="0.85">
+    <path d="M10 17 H21"/><path d="M8.5 26.5 H19"/>
+  </g>
+  <!-- grass tufts -->
+  <g fill="none" stroke="#5f7344" stroke-width="1.2" stroke-linecap="round">
+    <path d="M10 50 l1 -3 M12 50 l0 -3.5 M14 50 l-1 -3"/>
+    <path d="M52 56 l1 -3 M54 56 l0 -3.5 M56 56 l-1 -3"/>
+  </g>
+  <!-- star of guidance -->
+  <path d="M52 8 l1.2 3 3 1.2 -3 1.2 -1.2 3 -1.2 -3 -3 -1.2 3 -1.2 z" fill="#e3b448" stroke="#2b2340" stroke-width="0.8" stroke-linejoin="round"/>
+</svg>

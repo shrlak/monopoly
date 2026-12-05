@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="두루마리">
+<title>두루마리</title>
+<defs>
+  <linearGradient id="scroll-gold" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#fff3c4"/><stop offset=".25" stop-color="#f4d27a"/><stop offset=".55" stop-color="#e3b448"/><stop offset=".8" stop-color="#b8862a"/><stop offset="1" stop-color="#80591a"/>
+  </linearGradient>
+  <linearGradient id="scroll-goldv" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#fbe7a6"/><stop offset=".45" stop-color="#e3b448"/><stop offset="1" stop-color="#8a601c"/>
+  </linearGradient>
+  <linearGradient id="scroll-goldh" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#8a601c"/><stop offset=".3" stop-color="#f6dc8a"/><stop offset=".55" stop-color="#e3b448"/><stop offset="1" stop-color="#7a5516"/>
+  </linearGradient>
+  <linearGradient id="scroll-golddk" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#c99a3a"/><stop offset="1" stop-color="#6e4c12"/>
+  </linearGradient>
+  <radialGradient id="scroll-pewtop" cx=".38" cy=".3" r=".8">
+    <stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#d9dde6"/><stop offset=".8" stop-color="#a9afbf"/><stop offset="1" stop-color="#8f96a8"/>
+  </radialGradient>
+  <linearGradient id="scroll-pewside" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#6d7385"/><stop offset=".3" stop-color="#c3c8d4"/><stop offset=".6" stop-color="#8d93a4"/><stop offset="1" stop-color="#4c5263"/>
+  </linearGradient>
+  <radialGradient id="scroll-shadow" cx=".5" cy=".5" r=".5">
+    <stop offset="0" stop-color="#000" stop-opacity=".42"/><stop offset=".6" stop-color="#000" stop-opacity=".18"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
+  </radialGradient>
+</defs>
+<ellipse cx="32" cy="57" rx="25" ry="6" fill="url(#scroll-shadow)"/>
+<path d="M12 50v3.6a20 5.6 0 0 0 40 0V50z" fill="url(#scroll-pewside)" stroke="#2b2340" stroke-width="1.4" stroke-linejoin="round"/>
+<ellipse cx="32" cy="50" rx="20" ry="5.6" fill="url(#scroll-pewtop)" stroke="#2b2340" stroke-width="1.4"/>
+<ellipse cx="32" cy="50" rx="17.2" ry="4.3" fill="none" stroke="#e3b448" stroke-width="1" opacity=".9"/>
+<path d="M15.5 48.4a17 4.3 0 0 1 10-2.4" fill="none" stroke="#fff" stroke-width="1" stroke-linecap="round" opacity=".8"/>
+<linearGradient id="scroll-paper" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffaf0"/><stop offset=".6" stop-color="#f4ead5"/><stop offset="1" stop-color="#d8c494"/></linearGradient>
+<path d="M19 12.5H45V44.5H19z" fill="url(#scroll-paper)" stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M24 18.5H40M24 22.5H40M24 26.5H38M24 30.5H40M24 34.5H36M24 38.5H39" stroke="#8a6a3a" stroke-width="1.4" stroke-linecap="round" opacity=".8"/>
+<path d="M21.5 14.5V42.5" stroke="#fff" stroke-width="1.1" opacity=".8"/>
+<g>
+<rect x="12.5" y="9" width="9" height="39" rx="4.5" fill="url(#scroll-goldh)" stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="42.5" y="9" width="9" height="39" rx="4.5" fill="url(#scroll-goldh)" stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M15.2 12.5V44.5M45.2 12.5V44.5" stroke="#fff6d6" stroke-width="1.3" stroke-linecap="round" opacity=".9"/>
+<ellipse cx="17" cy="7" rx="3.6" ry="2.6" fill="url(#scroll-gold)" stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<ellipse cx="47" cy="7" rx="3.6" ry="2.6" fill="url(#scroll-gold)" stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M14.5 48H19.5V50.5H14.5zM44.5 48H49.5V50.5H44.5z" fill="url(#scroll-golddk)" stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M12.8 16H21.2M12.8 41H21.2M42.8 16H51.2M42.8 41H51.2" stroke="#7a5516" stroke-width="1.1" opacity=".8"/>
+</g>
+</svg>

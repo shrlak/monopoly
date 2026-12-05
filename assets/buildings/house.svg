@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="기도처">
+<title>기도처</title>
+<defs>
+  <linearGradient id="house-front" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffbf1"/><stop offset=".6" stop-color="#f4ead5"/><stop offset="1" stop-color="#e2d0a6"/></linearGradient>
+  <linearGradient id="house-side" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d8c599"/><stop offset="1" stop-color="#b9a372"/></linearGradient>
+  <linearGradient id="house-roof" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6fd09a"/><stop offset=".5" stop-color="#2f9a64"/><stop offset="1" stop-color="#1d6a45"/></linearGradient>
+  <linearGradient id="house-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".45" stop-color="#e3b448"/><stop offset="1" stop-color="#8a601c"/></linearGradient>
+  <linearGradient id="house-door" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8a5a34"/><stop offset="1" stop-color="#5a3620"/></linearGradient>
+  <radialGradient id="house-shadow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#000" stop-opacity=".4"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+</defs>
+<ellipse cx="33" cy="54.5" rx="27" ry="6" fill="url(#house-shadow)"/>
+<path d="M30 35.5L52 29V48.5L30 55z" fill="url(#house-side)" stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M10 35.5L20 23.5L30 35.5V55H10z" fill="url(#house-front)" stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M20 22L42 15.5L54.5 30L32.5 36.5z" fill="url(#house-roof)" stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M20 22L8 36.5" fill="none" stroke="#2b2340" stroke-width="4.2" stroke-linecap="round"/>
+<path d="M20 22L8 36.5" fill="none" stroke="#2f9a64" stroke-width="2" stroke-linecap="round"/>
+<path d="M20 22L32.5 36.5" fill="none" stroke="#2b2340" stroke-width="4.2" stroke-linecap="round"/>
+<path d="M20 22L32.5 36.5" fill="none" stroke="#6fd09a" stroke-width="2" stroke-linecap="round"/>
+<path d="M24 22.5L41 17.5" stroke="#b6f0cf" stroke-width="1.2" stroke-linecap="round" opacity=".9"/>
+<path d="M16 55V47C16 44.5 18 43 20 43S24 44.5 24 47V55z" fill="url(#house-door)" stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="20" cy="34" r="2.8" fill="#ffd77a" stroke="#2b2340" stroke-width="1.3"/>
+<path d="M20 31.2V36.8M17.2 34H22.8" stroke="#b07d22" stroke-width=".9"/>
+<path d="M36 45.5V39.5C36 37.8 37.2 36.8 38.5 36.4C39.8 36 41 36.9 41 38.5V44z" fill="#ffd77a" stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M45 42.8V36.8C45 35.1 46.2 34.1 47.5 33.7C48.8 33.3 50 34.2 50 35.8V41.3z" fill="#ffd77a" stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M20 22V8.5M16.2 12.5H23.8" fill="none" stroke="#2b2340" stroke-width="4.4" stroke-linecap="round"/>
+<path d="M20 22V8.5M16.2 12.5H23.8" fill="none" stroke="url(#house-gold)" stroke-width="2.2" stroke-linecap="round"/>
+<path d="M11.5 37V53" stroke="#fff" stroke-width="1.2" stroke-linecap="round" opacity=".8"/>
+</svg>

@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="비둘기">
+<title>비둘기</title>
+<defs>
+  <linearGradient id="dove-gold" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#fff3c4"/><stop offset=".25" stop-color="#f4d27a"/><stop offset=".55" stop-color="#e3b448"/><stop offset=".8" stop-color="#b8862a"/><stop offset="1" stop-color="#80591a"/>
+  </linearGradient>
+  <linearGradient id="dove-goldv" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#fbe7a6"/><stop offset=".45" stop-color="#e3b448"/><stop offset="1" stop-color="#8a601c"/>
+  </linearGradient>
+  <linearGradient id="dove-goldh" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#8a601c"/><stop offset=".3" stop-color="#f6dc8a"/><stop offset=".55" stop-color="#e3b448"/><stop offset="1" stop-color="#7a5516"/>
+  </linearGradient>
+  <linearGradient id="dove-golddk" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#c99a3a"/><stop offset="1" stop-color="#6e4c12"/>
+  </linearGradient>
+  <radialGradient id="dove-pewtop" cx=".38" cy=".3" r=".8">
+    <stop offset="0" stop-color="#ffffff"/><stop offset=".35" stop-color="#d9dde6"/><stop offset=".8" stop-color="#a9afbf"/><stop offset="1" stop-color="#8f96a8"/>
+  </radialGradient>
+  <linearGradient id="dove-pewside" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#6d7385"/><stop offset=".3" stop-color="#c3c8d4"/><stop offset=".6" stop-color="#8d93a4"/><stop offset="1" stop-color="#4c5263"/>
+  </linearGradient>
+  <radialGradient id="dove-shadow" cx=".5" cy=".5" r=".5">
+    <stop offset="0" stop-color="#000" stop-opacity=".42"/><stop offset=".6" stop-color="#000" stop-opacity=".18"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
+  </radialGradient>
+</defs>
+<ellipse cx="32" cy="57" rx="25" ry="6" fill="url(#dove-shadow)"/>
+<path d="M12 50v3.6a20 5.6 0 0 0 40 0V50z" fill="url(#dove-pewside)" stroke="#2b2340" stroke-width="1.4" stroke-linejoin="round"/>
+<ellipse cx="32" cy="50" rx="20" ry="5.6" fill="url(#dove-pewtop)" stroke="#2b2340" stroke-width="1.4"/>
+<ellipse cx="32" cy="50" rx="17.2" ry="4.3" fill="none" stroke="#e3b448" stroke-width="1" opacity=".9"/>
+<path d="M15.5 48.4a17 4.3 0 0 1 10-2.4" fill="none" stroke="#fff" stroke-width="1" stroke-linecap="round" opacity=".8"/>
+<path d="M30.5 50V36h3v14z" fill="url(#dove-goldh)" stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M27 28C23 20 21 13 22.5 5.5C26 9 29 12 31 16C32 12 34.5 9.5 37.5 8C38.5 15 37.5 22 35 28z" fill="url(#dove-golddk)" stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M14.5 39.5L7 42.5L9.5 35.5L6.5 30.5L14 31.5C18 26.5 26 25 33 26.5C37 22.5 41 19.5 46.5 19.5C50.5 19.5 53 21.5 54 24.2L60 26.2L54.2 27.8C53.4 32 49.8 35.5 44 37.5C36 40.8 24 41.8 14.5 39.5z" fill="url(#dove-gold)" stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M33.5 27C29 18 22 12 13 8.5C14.5 15 18 19.5 22 22C18.5 22.5 16.5 24 15.5 26C22 27.5 28 29 33.5 27z" fill="url(#dove-gold)" stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M17 11.5C22 14 26.5 18.5 30 24M20.5 23.5C24 24.5 27.5 25.8 31 26.5" fill="none" stroke="#7a5516" stroke-width="1" stroke-linecap="round" opacity=".7"/>
+<path d="M44 24C41 27 37 29 31 30" fill="none" stroke="#fff6d6" stroke-width="1.3" stroke-linecap="round" opacity=".85"/>
+<circle cx="49.6" cy="23.6" r="1.6" fill="#2b2340"/><circle cx="50.1" cy="23.1" r=".5" fill="#fff"/>
+<path d="M58.5 27C60 29.5 60.5 32 59.5 34.5" fill="none" stroke="#6e4c12" stroke-width="1.3" stroke-linecap="round"/>
+<path d="M59.6 30.2c2.4-.4 3.4.8 3.6 2.2c-2.2.4-3.4-.6-3.6-2.2zM59.4 33.4c-2.2 0-3 1.4-3 2.8c2 0 3-1.2 3-2.8z" fill="#6f9a4a" stroke="#2b2340" stroke-width=".9" stroke-linejoin="round"/>
+</svg>

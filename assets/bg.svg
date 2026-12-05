@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <title>배경 무늬</title>
+  <g fill="#e3b448" stroke="#e3b448" opacity="0.085">
+    <g transform="translate(46 62) rotate(-25) scale(1)"><path d="M0 6 C0 -6 0 -16 0 -24" fill="none" stroke-width="1.2"/><ellipse cx="-6" cy="-6" rx="2.4" ry="6" transform="rotate(-40 -6 -6)"/><ellipse cx="6" cy="-10" rx="2.4" ry="6" transform="rotate(40 6 -10)"/><ellipse cx="-6" cy="-16" rx="2.4" ry="6" transform="rotate(-35 -6 -16)"/><ellipse cx="6" cy="-20" rx="2.4" ry="6" transform="rotate(38 6 -20)"/><ellipse cx="0" cy="-27" rx="2.4" ry="6" transform="rotate(0 0 -27)"/></g>
+    <g transform="translate(178 104) rotate(140) scale(0.85)"><path d="M0 6 C0 -6 0 -16 0 -24" fill="none" stroke-width="1.2"/><ellipse cx="-6" cy="-6" rx="2.4" ry="6" transform="rotate(-40 -6 -6)"/><ellipse cx="6" cy="-10" rx="2.4" ry="6" transform="rotate(40 6 -10)"/><ellipse cx="-6" cy="-16" rx="2.4" ry="6" transform="rotate(-35 -6 -16)"/><ellipse cx="6" cy="-20" rx="2.4" ry="6" transform="rotate(38 6 -20)"/><ellipse cx="0" cy="-27" rx="2.4" ry="6" transform="rotate(0 0 -27)"/></g>
+    <g transform="translate(98 206) rotate(70) scale(0.9)"><path d="M0 6 C0 -6 0 -16 0 -24" fill="none" stroke-width="1.2"/><ellipse cx="-6" cy="-6" rx="2.4" ry="6" transform="rotate(-40 -6 -6)"/><ellipse cx="6" cy="-10" rx="2.4" ry="6" transform="rotate(40 6 -10)"/><ellipse cx="-6" cy="-16" rx="2.4" ry="6" transform="rotate(-35 -6 -16)"/><ellipse cx="6" cy="-20" rx="2.4" ry="6" transform="rotate(38 6 -20)"/><ellipse cx="0" cy="-27" rx="2.4" ry="6" transform="rotate(0 0 -27)"/></g>
+  </g>
+  <g fill="#f4ead5" opacity="0.11">
+    <path d="M150 33 L151.40 36.60 L155 38 L151.40 39.40 L150 43 L148.60 39.40 L145 38 L148.60 36.60 Z"/>
+    <path d="M34 146 L35.12 148.88 L38 150 L35.12 151.12 L34 154 L32.88 151.12 L30 150 L32.88 148.88 Z"/>
+    <path d="M120 125 L120.84 127.16 L123 128 L120.84 128.84 L120 131 L119.16 128.84 L117 128 L119.16 127.16 Z"/>
+    <path d="M212 196 L213.12 198.88 L216 200 L213.12 201.12 L212 204 L210.88 201.12 L208 200 L210.88 198.88 Z"/>
+  </g>
+  <g fill="#f4ead5" opacity="0.14">
+    <circle cx="96" cy="22" r="1"/><circle cx="214" cy="34" r="1.1"/><circle cx="20" cy="100" r="0.9"/>
+    <circle cx="70" cy="140" r="0.8"/><circle cx="196" cy="156" r="0.8"/><circle cx="150" cy="226" r="1"/>
+    <circle cx="28" cy="222" r="0.7"/><circle cx="118" cy="78" r="0.7"/><circle cx="226" cy="122" r="0.7"/>
+  </g>
+</svg>

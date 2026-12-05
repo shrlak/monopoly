@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <title>말씀 카드</title>
+  <defs>
+    <linearGradient id="tile-word-page" x1="0" y1="14" x2="0" y2="48" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#fffaf0"/>
+      <stop offset="1" stop-color="#eadcbf"/>
+    </linearGradient>
+    <linearGradient id="tile-word-cover" x1="0" y1="40" x2="0" y2="54" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#3a4a8c"/>
+      <stop offset="1" stop-color="#1d2652"/>
+    </linearGradient>
+    <radialGradient id="tile-word-glow" cx="32" cy="24" r="26" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ffe9a8" stop-opacity="0.9"/>
+      <stop offset="1" stop-color="#e3b448" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <circle cx="32" cy="26" r="26" fill="url(#tile-word-glow)"/>
+  <!-- light rays from book -->
+  <g stroke="#e3b448" stroke-width="1.7" stroke-linecap="round" opacity="0.9">
+    <path d="M32 4 V10"/><path d="M19 7.5 L22 12.5"/><path d="M45 7.5 L42 12.5"/>
+    <path d="M9 15 L13.5 18"/><path d="M55 15 L50.5 18"/>
+  </g>
+  <!-- cover -->
+  <path d="M4 42 C14 40 24 41 32 45 C40 41 50 40 60 42 L60 50 C50 48 40 49 32 53 C24 49 14 48 4 50 Z" fill="url(#tile-word-cover)" stroke="#2b2340" stroke-width="1.6" stroke-linejoin="round"/>
+  <!-- pages -->
+  <g stroke="#2b2340" stroke-width="1.6" stroke-linejoin="round">
+    <path d="M7 19 C16 16 25 17 32 22 L32 47 C25 42.5 16 42 7 44 Z" fill="url(#tile-word-page)"/>
+    <path d="M57 19 C48 16 39 17 32 22 L32 47 C39 42.5 48 42 57 44 Z" fill="url(#tile-word-page)"/>
+  </g>
+  <!-- page curl shading -->
+  <path d="M32 22 L32 47" stroke="#b79b6a" stroke-width="1"/>
+  <!-- text lines -->
+  <g fill="none" stroke="#8a7a62" stroke-width="1.2" stroke-linecap="round">
+    <path d="M11 24 C16 22.6 21 23 26 25"/>
+    <path d="M11 29 C16 27.6 21 28 26 30"/>
+    <path d="M11 34 C16 32.6 21 33 26 35"/>
+    <path d="M11 39 C15 38 18 38.2 21 39"/>
+    <path d="M38 25 C43 23 48 22.6 53 24"/>
+    <path d="M38 30 C43 28 48 27.6 53 29"/>
+    <path d="M38 35 C43 33 48 32.6 53 34"/>
+  </g>
+  <!-- small gold cross on right page -->
+  <path d="M46 37 V43 M43.5 39.2 H48.5" stroke="#c9952e" stroke-width="1.6" stroke-linecap="round"/>
+  <!-- ribbon -->
+  <path d="M33.5 46 L33.5 58 L35.8 55.6 L38 58 L38 47.5" fill="#d94b4b" stroke="#2b2340" stroke-width="1.2" stroke-linejoin="round"/>
+</svg>
