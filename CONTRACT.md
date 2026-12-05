@@ -32,7 +32,7 @@ tools/                 small node scripts
 Script load order in index.html: supabase-js UMD → `web/board-data.js` → `web/config.js` → `guide/guide.js` → `web/net.js` → `ui/fx.js` → `ui/ui.js` → `web/app.js`. CSS: `ui/ui.css`, `ui/fx.css`. All paths relative (`./assets/...`).
 
 ## Board geometry
-36 squares on a 10×10 ring. Index 0 = bottom-right corner, then counter-clockwise: 1..8 bottom row right→left, 9 bottom-left corner (광야), 10..17 left column bottom→top, 18 top-left (안식일), 19..26 top row left→right, 27 top-right (고래 뱃속), 28..35 right column top→bottom. Movement goes 0→1→2…→35→0. Square types: `start`, `property`, `road`, `utility`, `card` (deck `grace` 은혜 카드 / `word` 말씀 카드), `tax`, `wilderness`, `sabbath`, `whale`.
+40 squares on an 11×11 ring (v2). Index 0 = bottom-right corner, then 1..9 bottom row right→left, 10 bottom-left corner (광야), 11..19 left column bottom→top, 20 top-left (안식일), 21..29 top row left→right, 30 top-right (고래 뱃속), 31..39 right column top→bottom. Never hard-code indices or counts: use `BOARD.SQUARES.length`, `BOARD.WILDERNESS`, square `type`. Movement goes 0→1→2…→35→0. Square types: `start`, `property`, `road`, `utility`, `card` (deck `grace` 은혜 카드 / `word` 말씀 카드), `tax`, `wilderness`, `sabbath`, `whale`.
 
 Words: money = 달란트 (T). House = 기도처 (levels 1–4), hotel = 성전 (level 5). Jail = 광야. Get-out card = 구원의 손길. Free-parking pot = 구제함. Salary = 만나.
 
@@ -171,3 +171,52 @@ FX.sound(name) / FX.setSound(on)      // WebAudio synth only (no files): dice, s
 
 ## Look and feel
 Warm parchment + deep night-blue, gold accents. Fonts: "Gowun Batang" (titles), "Noto Sans KR" (UI) from Google Fonts. Every action gives instant feedback (button press state; optimistic spinner), then animates from the server events. Sound off by default, toggle in the menu.
+
+
+---
+
+# v2 additions (Spencer asked for the complete classic ruleset, an endless no-bankruptcy mode for multi-day play, save/resume, and tens of thousands of test games). These override anything above that conflicts.
+
+## Board
+40 squares (see geometry). Decks have 16 cards each. `BUILDING_SUPPLY = {house: 32, hotel: 12}` in board.js. Two tax squares (감사 헌금 150 at 4, 건축 헌금 100 at 38). Card effect `nearest` may carry `rentTimes` (road: rent × rentTimes) or `diceTimes` (utility: roll two fresh dice, pay total × diceTimes; emit a `roll` event with `purpose:"card"` for that roll).
+
+## Complete classic rules (server enforces)
+1. **Building stock**: levels 1–4 each take one 기도처 from `supply.house`; going 4→5 returns 4 houses and takes 1 `supply.hotel`. No stock → can't build (first come, first served). Selling 5→4 needs 4 houses back from stock; if fewer are available, the hotel is sold down to the level the stock allows (refund half the build cost per level removed), respecting even-selling as far as possible (allow the drop if evenness can't be kept only because of stock). Bankruptcy and kicks return buildings to stock. Expose `view.supply = {house, hotel}`.
+2. **Receiving a mortgaged square** (trade or bankruptcy to a player): for each such square the receiver gets a pending choice `view.mortgageFees: [{playerId, square, fee, liftCost}]` and must answer `mortgageFee {square, lift}`: `lift:true` pays `ceil(mortgage*1.1)` and unmortgages; `lift:false` pays `fee = ceil(mortgage*0.1)` and keeps it mortgaged (a later `unmortgage` still pays the full `ceil(mortgage*1.1)`). While a player has pending fees they cannot `roll`, `endTurn`, `build` or `proposeTrade`. Can't pay → debt to bank (classic) / normal endless handling.
+3. **Bankrupt to the bank**: if `settings.auction`, every square of the bankrupt player (unmortgaged, no buildings) is auctioned one after another (queue; same auction rules; the bankrupt player can't bid); otherwise squares return unowned.
+4. **Auction**: all live players including the one who declined may bid; any amount ≥ 10 (step 1 above high bid is fine but UI offers +10/+50/+100); highest bid wins when all others passed or the timer ends.
+5. Cards: 16 per deck incl. `nearest` with `rentTimes`/`diceTimes`.
+6. Optional house rules (host, lobby, all default off unless stated): `pot` (구제함), `doubleSalary` (landing exactly on 새벽 기도 pays 400), `wildernessRent` (default **true** = players in 광야 still collect rent; false = they don't).
+7. Everything already in the Rules section stays (doubles, 3rd double → 광야, 광야 3 tries then forced fine, even building, mortgage 10% interest, trades incl. 구원의 손길 cards and money, bankruptcy to player, etc.).
+
+## Endless mode (`settings.mode: "classic" | "endless"`, default "classic")
+For play spread over several days. No one goes bankrupt:
+- When a debtor can't pay, they may sell/mortgage as usual. Action `forgive` (은혜의 탕감) is allowed only if `cash + half of all building costs + mortgage values of unmortgaged squares < amount` (they truly can't raise it). On `forgive`, the engine auto-sells all their buildings (to stock, half refund) and mortgages all their squares, pays the creditor everything they have, and the bank pays the creditor the rest. Debtor ends with cash 0, keeps their (mortgaged) squares, stays in the game. Track `players[].forgiven` (total shortfall the bank covered) and emit `forgive {playerId, toId, amount}` (amount = bank's part) plus the `pay` events.
+- `bankrupt` is refused in endless. Kick in endless removes the player's squares to the bank (no auction) and removes the player from turn order (`bankrupt:true` flag reused as "out").
+- Game ends only by host `endGame` or `settings.roundLimit` (default 0 in endless). Ranking by net worth (cash + squares + buildings, mortgaged at mortgage value).
+- `skipTurn` in endless: host only, current player offline > 60 s (or the debtor). Anyone may set an offline player to auto-play (see Bots) after 5 minutes offline; host any time.
+- `settings.salary` multiplier is not added; numbers stay as board.js.
+
+## Save and resume (both modes)
+- Host `pause` (playing) → `state.paused = {at, by}`; event `pause`. While paused only `state`, `resume` (host), `emote`, `claimHost`, `setAuto`, rejoin are allowed; game actions return "게임이 잠시 저장되어 있어요". `resume` (host) → event `resume`. View `paused: {at, by} | null`.
+- Rooms of endless mode or paused rooms are kept 60 days (handler sets a `keep` flag); others are cleaned up after 3 days idle.
+- **PIN rejoin**: every player gets a secret 4-digit `pin` at join. `viewFor` returns it to that player only as `view.myPin`. `join {code, name, pin}` during a game (no/unknown token) with the right name+pin rebinds the seat to a new token (old device gets `kicked`), event `rejoin {playerId}`. Wrong pin: refuse; after 5 wrong pins for a seat within 10 minutes, refuse that seat for 10 minutes.
+- Front end keeps a local list of games (`pl.history` in localStorage: [{code, name, at}], newest first, max 10). Home screen lists them with "이어하기"; resuming uses the stored token, or asks for the PIN when the token is refused.
+
+## Bots (AI players) and auto-play
+- Lobby: host `addBot` → adds a bot player (`isBot:true`, name "AI 순례자 1..", free token, always ready). Host `kick` removes it. Max players still 8.
+- Any player can `setAuto {on}` for themselves; host (or anyone, if the target has been offline > 5 min in endless) `setAuto {targetId, on}`. `players[].auto` true → the server plays for them like a bot. Event `auto {playerId, on}`.
+- Server-side bot brain in `server/bot.js` (ESM, pure): `chooseBotAction(state, playerId, now) → body | null` (one legal action: roll, buy/decline, bid/passBid, wilderness choices, build sensibly, mortgage/sell in debt, payDebt/bankrupt/forgive, mortgageFee, respond to trades (accept only clearly fair or favourable), endTurn). `engine.applyAction` runs bot steps at the start of every call (after time effects, before the caller's action): while a bot/auto player must act and `now - state.botAt >= 900 ms`, apply ONE bot action and set `state.botAt = now` (at most one bot step per call, so the table sees each move). The `state` poll therefore drives bots (clients poll every 3 s; UI may poll faster, every 1 s, while it is a bot's turn).
+- Bots must never stall a game: if a bot's chosen action errors, fall back to the simplest legal action (decline / passBid / payFine / endTurn / bankrupt or forgive).
+
+## Actions added
+`addBot`, `setAuto {on, targetId?}`, `pause`, `resume`, `mortgageFee {square, lift}`, `forgive`; `join` accepts `pin`. Settings add `mode`, `doubleSalary`, `wildernessRent`.
+
+## View additions
+`supply`, `paused`, `myPin`, `mortgageFees`, `auctionQueue` (count of squares waiting for auction), `settings.mode/doubleSalary/wildernessRent`, `players[].isBot/auto/forgiven`, `turn.dice` ([d1,d2] last roll).
+
+## Events added
+`pause {playerId}`, `resume {playerId}`, `forgive {playerId, toId, amount}`, `mortgageFee {playerId, square, lift, amount}`, `addBot {playerId, name}`, `auto {playerId, on}`, `rejoin {playerId}`, `roll` may carry `purpose:"card"`.
+
+## UI additions
+Board is 11×11. Lobby: mode picker (클래식 / 무제한), house rules toggles, "AI 추가". In game: 저장(일시정지)/재개 for host, PIN shown in the menu ("다른 폰으로 이어하려면 이 번호를 기억하세요"), auto-play toggle, supply counter (남은 기도처/성전), mortgage-fee choice modal, `forgive` button (endless debt), paused overlay. Home: "이어하기" list from `api.savedGames()`; `api.resumeGame(code)`; `api.join(code, name, tokenKey, pin)`. New api methods: `addBot()`, `setAuto(on, targetId)`, `pause()`, `resume()`, `mortgageFee(square, lift)`, `forgive()`, `savedGames()`, `resumeGame(code)`.

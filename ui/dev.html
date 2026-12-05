@@ -26,19 +26,30 @@
   <div class="box">
     <b>장면</b>
     <button onclick="dev.scene('home')">홈</button>
+    <button onclick="dev.scene('homeSaved')">홈 — 이어하기 목록</button>
     <button onclick="dev.scene('lobbyHost')">대기실 (방장)</button>
+    <button onclick="dev.scene('lobbyBots')">대기실 — AI·무제한</button>
     <button onclick="dev.scene('lobbyGuest')">대기실 (참가자)</button>
     <button onclick="dev.scene('roll')">내 차례 — 굴리기</button>
+    <button onclick="dev.scene('zoom')">내 차례 — 확대</button>
     <button onclick="dev.scene('buy')">땅 사기</button>
     <button onclick="dev.scene('auction')">경매</button>
+    <button onclick="dev.scene('auctionQueue')">경매 — 파산 뒤 대기열</button>
     <button onclick="dev.scene('wilderness')">광야</button>
-    <button onclick="dev.scene('debt')">빚</button>
+    <button onclick="dev.scene('debt')">빚 (클래식)</button>
+    <button onclick="dev.scene('endlessDebt')">빚 — 무제한 · 은혜의 탕감</button>
+    <button onclick="dev.scene('mortgageFee')">받은 저당 땅 (수수료 선택)</button>
+    <button onclick="dev.scene('paused')">저장됨 (일시정지)</button>
+    <button onclick="dev.scene('botTurn')">AI 차례</button>
+    <button onclick="dev.scene('autoMe')">내 자동 진행 중</button>
     <button onclick="dev.scene('trade')">거래 제안 받음</button>
     <button onclick="dev.scene('others')">다른 사람 차례 (오프라인)</button>
     <button onclick="dev.scene('done')">차례 넘기기</button>
     <button onclick="dev.scene('end')">게임 끝</button>
     <b>애니메이션</b>
     <button class="sim" onclick="dev.simulate()">▶ 이벤트 재생</button>
+    <button class="sim" onclick="dev.simulateCard()">▶ 가까운 우물 카드 (다시 굴림)</button>
+    <button class="sim" onclick="dev.simulateV2()">▶ 탕감·자동·저장 이벤트</button>
     <button onclick="dev.emote()">이모티콘 받기</button>
     <button onclick="dev.toggleBots()">봇 자동 진행 켜기/끄기</button>
   </div>
@@ -50,10 +61,11 @@
 <script src="./ui.js"></script>
 <script>
 // ---------------------------------------------------------------------------
-// Fake server: just enough rules to click through every screen offline.
+// Fake server: just enough rules to click through every screen offline (40-square board, v2 view).
 // ---------------------------------------------------------------------------
 (function () {
   const B = window.BOARD;
+  const N = B.SQUARES.length, W = B.WILDERNESS;
   const COLORS = B.PLAYER_COLORS;
   const clone = (o) => JSON.parse(JSON.stringify(o));
   let V = null, evId = 100, bots = true, botTimer = null;
@@ -61,17 +73,28 @@
   const ev = (type, f) => { V.events.push(Object.assign({ id: ++evId, at: now(), type }, f)); if (V.events.length > 40) V.events.splice(0, V.events.length - 40); };
   const P = (id) => V.players.find((p) => p.id === id);
   const live = () => V.players.filter((p) => !p.bankrupt);
+  const idxOf = (pred) => B.SQUARES.map((q, i) => (pred(q) ? i : -1)).filter((i) => i >= 0);
+  const G = (g) => idxOf((q) => q.group === g);
+  const ROADS = idxOf((q) => q.type === "road"), UTILS = idxOf((q) => q.type === "utility");
   function basePlayers(n) {
     const names = ["나", "은혜", "다윗", "한나", "요셉", "에스더"];
     const toks = Object.keys(B.TOKENS);
     return names.slice(0, n).map((name, i) => ({ id: "p" + (i + 1), name, tokenKey: toks[i], color: COLORS[i], seat: i, cash: 1600, pos: 0,
-      inWilderness: false, wildernessTries: 0, freeCards: 0, bankrupt: false, ready: i % 2 === 0, online: true, isHost: i === 0, emote: null }));
+      inWilderness: false, wildernessTries: 0, freeCards: 0, bankrupt: false, ready: i % 2 === 0, online: true, isHost: i === 0, emote: null,
+      isBot: false, auto: false, forgiven: 0 }));
   }
   function baseView(phase, me) {
     return { code: "SHALM", v: 1, phase, serverNow: now(), hostId: "p1", meId: me || "p1",
-      settings: { startMoney: 1600, roundLimit: 15, auction: true, pot: true, evenBuild: true },
+      settings: { startMoney: 1600, roundLimit: 15, auction: true, pot: true, evenBuild: true, mode: "classic", doubleSalary: false, wildernessRent: true },
       players: basePlayers(phase === "lobby" ? 3 : 4), squares: {}, turn: null, pendingBuy: null, auction: null, debt: null,
-      trades: [], pot: 0, decks: { grace: 14, word: 14 }, events: [], result: null };
+      trades: [], pot: 0, decks: { grace: 14, word: 14 }, events: [], result: null,
+      supply: { house: B.BUILDING_SUPPLY ? B.BUILDING_SUPPLY.house : 32, hotel: B.BUILDING_SUPPLY ? B.BUILDING_SUPPLY.hotel : 12 },
+      paused: null, myPin: "4821", mortgageFees: [], auctionQueue: 0 };
+  }
+  function recountSupply() {
+    let h = 0, t = 0;
+    Object.values(V.squares).forEach((st) => { if (st.level >= 5) t++; else h += st.level || 0; });
+    V.supply = { house: (B.BUILDING_SUPPLY || { house: 32 }).house - h, hotel: (B.BUILDING_SUPPLY || { hotel: 12 }).hotel - t };
   }
   function gameView() {
     const v = baseView("playing");
@@ -79,28 +102,29 @@
     v.players[1].pos = 12; v.players[1].cash = 980;
     v.players[2].pos = 12; v.players[2].cash = 1510;
     v.players[3].pos = 21; v.players[3].cash = 760;
-    v.squares = {
-      1: { ownerId: "p1", level: 2, mortgaged: false }, 3: { ownerId: "p1", level: 2, mortgaged: false },
-      6: { ownerId: "p2", level: 0, mortgaged: false }, 7: { ownerId: "p2", level: 0, mortgaged: true },
-      5: { ownerId: "p3", level: 0, mortgaged: false }, 10: { ownerId: "p3", level: 1, mortgaged: false }, 12: { ownerId: "p3", level: 1, mortgaged: false }, 13: { ownerId: "p3", level: 1, mortgaged: false },
-      19: { ownerId: "p4", level: 0, mortgaged: false }, 26: { ownerId: "p1", level: 0, mortgaged: false },
-      28: { ownerId: "p2", level: 5, mortgaged: false }, 29: { ownerId: "p2", level: 4, mortgaged: false }, 31: { ownerId: "p2", level: 4, mortgaged: false },
-      35: { ownerId: "p4", level: 0, mortgaged: false }, 11: { ownerId: "p1", level: 0, mortgaged: false },
-    };
+    const own = (i, o, level, mortgaged) => { v.squares[i] = { ownerId: o, level: level || 0, mortgaged: !!mortgaged }; };
+    const pat = G("patriarchs"), exo = G("exodus"), kin = G("kingdom"), chu = G("church"), gos = G("gospel"), exi = G("exile");
+    pat.forEach((i) => own(i, "p1", 2));
+    own(gos[0], "p1"); own(G("conquest")[0], "p1");
+    own(exo[0], "p2"); own(exo[1], "p2", 0, true);
+    own(chu[0], "p2", 4); own(chu[1], "p2", 4); own(chu[2], "p2", 5); own(UTILS[1], "p2");
+    own(ROADS[0], "p3"); kin.forEach((i) => own(i, "p3", 1)); own(UTILS[0], "p3");
+    own(exi[0], "p4"); own(ROADS[3], "p4");
     v.pot = 120;
     v.turn = { playerId: "p1", stage: "roll", doubles: 0, round: 4 };
     v.events = [{ id: ++evId, at: now(), type: "turn", playerId: "p1", round: 4 }];
+    V = v; recountSupply();
     return v;
   }
   function send() { V.v++; V.serverNow = now(); const c = clone(V); UI.render(c); return { ok: true, view: c }; }
-  const err = (m) => { return { ok: false, error: m }; };
+  const err = (m) => ({ ok: false, error: m });
   const delay = (r) => new Promise((res) => setTimeout(() => res(r), 250));
 
   // movement + landing
   function moveBy(p, steps, kind) {
     const path = [];
     let pos = p.pos;
-    for (let k = 0; k < steps; k++) { pos = (pos + 1) % 36; path.push(pos); if (pos === 0) { p.cash += 200; } }
+    for (let k = 0; k < steps; k++) { pos = (pos + 1) % N; path.push(pos); if (pos === 0) { p.cash += 200; } }
     ev("move", { playerId: p.id, from: p.pos, to: pos, path, kind: kind || "walk" });
     if (path.includes(0)) ev("salary", { playerId: p.id, amount: 200 });
     p.pos = pos;
@@ -126,8 +150,8 @@
       return;
     } else if (q.type === "whale") {
       ev("wilderness", { playerId: p.id, reason: "whale" });
-      ev("move", { playerId: p.id, from: p.pos, to: 9, path: [9], kind: "jump" });
-      p.pos = 9; p.inWilderness = true;
+      ev("move", { playerId: p.id, from: p.pos, to: W, path: [W], kind: "jump" });
+      p.pos = W; p.inWilderness = true;
     } else if (q.type === "sabbath" && V.pot) {
       ev("pay", { fromId: null, toId: p.id, amount: V.pot, reason: "pot" }); p.cash += V.pot; V.pot = 0;
     }
@@ -150,50 +174,106 @@
   function doRoll(p) {
     const d1 = 1 + Math.floor(Math.random() * 6), d2 = 1 + Math.floor(Math.random() * 6);
     ev("roll", { playerId: p.id, d1, d2, doubles: d1 === d2 });
+    V.turn.dice = [d1, d2];
     if (V.turn.stage === "wilderness") {
       if (d1 !== d2) { p.wildernessTries++; V.turn.stage = "done"; return; }
       p.inWilderness = false; p.wildernessTries = 0; ev("leaveWilderness", { playerId: p.id, how: "doubles" });
     }
     moveBy(p, d1 + d2);
   }
+  const autoP = (p) => p && !p.bankrupt && (p.isBot || p.auto);
   function scheduleBot() {
     clearTimeout(botTimer);
-    if (!bots || !V || V.phase !== "playing" || !V.turn || V.turn.playerId === V.meId) return;
+    if (!V || V.phase !== "playing" || !V.turn || V.paused) return;
+    const cp = P(V.turn.playerId);
+    if (!(bots && V.turn.playerId !== V.meId) && !autoP(cp)) return;
     botTimer = setTimeout(() => {
       const p = P(V.turn.playerId);
-      if (!p || V.turn.playerId === V.meId) return;
+      if (!p || V.paused) return;
+      if (V.turn.playerId === V.meId && !autoP(p)) return;
       if (V.turn.stage === "roll" || V.turn.stage === "wilderness") { doRoll(p); send(); scheduleBot(); return; }
       if (V.turn.stage === "buy") { if (p.cash > V.pendingBuy.price + 200) { const i = V.pendingBuy.square; p.cash -= V.pendingBuy.price; V.squares[i] = { ownerId: p.id, level: 0, mortgaged: false }; ev("buy", { playerId: p.id, square: i, price: B.SQUARES[i].price }); } V.pendingBuy = null; V.turn.stage = "done"; send(); scheduleBot(); return; }
       if (V.turn.stage === "debt") { p.cash += 500; V.debt = null; V.turn.stage = "done"; send(); scheduleBot(); return; }
       if (V.turn.stage === "done") { nextTurn(); send(); }
     }, 3200);
   }
+  const savedList = () => [
+    { code: "SHALM", name: "나", at: now() - 3 * 60000 },
+    { code: "NOAH7", name: "나", at: now() - 2 * 86400000 - 3600000 },
+    { code: "PSALM", name: "은혜", at: now() - 9 * 86400000 },
+  ];
 
   const api = {
     create: (name, tokenKey) => { V = baseView("lobby"); V.players[0].name = name || "나"; if (tokenKey) V.players[0].tokenKey = tokenKey; return delay(send()); },
-    join: (code, name) => { V = baseView("lobby", "p2"); V.code = code; V.players[1].name = name || "은혜"; return delay(send()); },
+    join: (code, name, tokenKey, pin) => {
+      if (pin && pin !== "4821") return delay(err("PIN이 맞지 않아요. 다시 확인해 주세요"));
+      if (pin) { V = gameView(); V.code = code; ev("rejoin", { playerId: "p1" }); return delay(send()); }
+      V = baseView("lobby", "p2"); V.code = code; V.players[1].name = name || "은혜"; return delay(send());
+    },
     ready: (b) => { P(V.meId).ready = !!b; return delay(send()); },
     pickToken: (k) => { if (V.players.some((p) => p.tokenKey === k && p.id !== V.meId)) return delay(err("다른 사람이 고른 말이에요")); P(V.meId).tokenKey = k; return delay(send()); },
-    settings: (s) => { Object.assign(V.settings, s); return delay(send()); },
+    settings: (s) => { Object.assign(V.settings, s); if (s.mode === "endless") V.settings.roundLimit = 0; return delay(send()); },
     kick: (id) => { V.players = V.players.filter((p) => p.id !== id); return delay(send()); },
-    start: () => { const g = gameView(); g.events = []; V = g; ev("start", {}); ev("turn", { playerId: "p1", round: 1 }); V.squares = {}; V.players.forEach((p) => { p.pos = 0; p.cash = V.settings.startMoney; }); return delay(send()); },
+    addBot: () => {
+      if (V.players.length >= 8) return delay(err("자리가 가득 찼어요"));
+      const toks = Object.keys(B.TOKENS).filter((k) => !V.players.some((p) => p.tokenKey === k));
+      const n = V.players.filter((p) => p.isBot).length + 1;
+      const id = "b" + n + "_" + evId;
+      V.players.push({ id, name: "AI 순례자 " + n, tokenKey: toks[0], color: COLORS[V.players.length % COLORS.length], seat: V.players.length, cash: 1600, pos: 0, inWilderness: false, wildernessTries: 0, freeCards: 0, bankrupt: false, ready: true, online: true, isHost: false, emote: null, isBot: true, auto: false, forgiven: 0 });
+      ev("addBot", { playerId: id, name: "AI 순례자 " + n });
+      return delay(send());
+    },
+    setAuto: (on, targetId) => { const p = P(targetId || V.meId); p.auto = !!on; ev("auto", { playerId: p.id, on: !!on }); send(); scheduleBot(); return delay({ ok: true }); },
+    pause: () => { V.paused = { at: now(), by: V.meId }; ev("pause", { playerId: V.meId }); clearTimeout(botTimer); return delay(send()); },
+    resume: () => { V.paused = null; ev("resume", { playerId: V.meId }); const r = send(); scheduleBot(); return delay(r); },
+    mortgageFee: (square, lift) => {
+      const f = V.mortgageFees.find((x) => x.square === square && x.playerId === V.meId);
+      if (!f) return delay(err("정할 저당 땅이 없어요"));
+      const me = P(V.meId), amt = lift ? f.liftCost : f.fee;
+      if (me.cash < amt) return delay(err("달란트가 부족해요"));
+      me.cash -= amt; if (lift) V.squares[square].mortgaged = false;
+      V.mortgageFees = V.mortgageFees.filter((x) => x !== f);
+      ev("pay", { fromId: me.id, toId: null, amount: amt, reason: "unmortgage" });
+      ev("mortgageFee", { playerId: me.id, square, lift: !!lift, amount: amt });
+      return delay(send());
+    },
+    forgive: () => {
+      const d = V.debt, me = P(V.meId);
+      if (!d || d.playerId !== me.id) return delay(err("갚을 빚이 없어요"));
+      Object.keys(V.squares).forEach((k) => { const st = V.squares[k]; if (st.ownerId === me.id) { st.level = 0; if (!st.mortgaged) { st.mortgaged = true; me.cash += B.SQUARES[k].mortgage; } } });
+      const paid = Math.min(me.cash, d.amount), rest = d.amount - paid;
+      ev("pay", { fromId: me.id, toId: d.toId, amount: paid, reason: "debt" });
+      if (d.toId) P(d.toId).cash += d.amount;
+      me.cash -= paid; me.forgiven += rest;
+      ev("forgive", { playerId: me.id, toId: d.toId, amount: rest });
+      V.debt = null; V.turn.stage = "done"; recountSupply();
+      return delay(send());
+    },
+    savedGames: () => Promise.resolve(savedList()),
+    resumeGame: (code) => {
+      if (code === "SHALM") { V = gameView(); return delay(send()); }
+      if (code === "PSALM") return delay(err("방을 찾을 수 없어요. 너무 오래되어 정리되었을 수 있어요"));
+      return delay(err("이 기기에는 그 방의 자리 정보가 없어요. PIN을 넣어 주세요"));
+    },
+    refreshFast: () => Promise.resolve({ ok: true }),
+    start: () => { const g = gameView(); g.events = []; V = g; ev("start", {}); ev("turn", { playerId: "p1", round: 1 }); V.squares = {}; recountSupply(); V.players.forEach((p) => { p.pos = 0; p.cash = V.settings.startMoney; }); return delay(send()); },
     leave: () => { V = null; UI.render(null, {}); return delay({ ok: true }); },
     home: () => { V = null; UI.render(null, {}); return Promise.resolve({ ok: true }); },
     roll: () => { if (!V.turn || V.turn.playerId !== V.meId) return delay(err("내 차례가 아니에요")); doRoll(P(V.meId)); return delay(send()); },
     buy: () => { const me = P(V.meId), pb = V.pendingBuy; if (me.cash < pb.price) return delay(err("달란트가 부족해요")); me.cash -= pb.price; V.squares[pb.square] = { ownerId: me.id, level: 0, mortgaged: false }; ev("buy", { playerId: me.id, square: pb.square, price: pb.price }); V.pendingBuy = null; V.turn.stage = "done"; return delay(send()); },
     decline: () => { const sq = V.pendingBuy.square; V.pendingBuy = null; if (V.settings.auction) { V.turn.stage = "auction"; V.auction = { square: sq, highBid: 0, highBidderId: null, endsAt: now() + 12000, passed: [] }; ev("auctionStart", { square: sq }); setTimeout(() => { if (V && V.auction) { V.auction.highBid = 30; V.auction.highBidderId = "p3"; V.auction.endsAt = now() + 12000; ev("bid", { playerId: "p3", amount: 30 }); send(); } }, 2500); } else V.turn.stage = "done"; return delay(send()); },
-    bid: (n) => { const a = V.auction; if (!a) return delay(err("경매 중이 아니에요")); if (n <= a.highBid) return delay(err("더 높게 불러 주세요")); a.highBid = n; a.highBidderId = V.meId; a.endsAt = now() + 12000; ev("bid", { playerId: V.meId, amount: n }); return delay(send()); },
-    passBid: () => { const a = V.auction; if (!a) return delay(err("경매 중이 아니에요")); a.passed.push(V.meId); ev("auctionEnd", { square: a.square, winnerId: a.highBidderId, amount: a.highBid }); if (a.highBidderId) { V.squares[a.square] = { ownerId: a.highBidderId, level: 0, mortgaged: false }; P(a.highBidderId).cash -= a.highBid; ev("pay", { fromId: a.highBidderId, toId: null, amount: a.highBid, reason: "auction" }); } V.auction = null; V.turn.stage = "done"; return delay(send()); },
+    bid: (n) => { const a = V.auction; if (!a) return delay(err("경매 중이 아니에요")); if (n <= a.highBid || n < 10) return delay(err("더 높게 불러 주세요")); a.highBid = n; a.highBidderId = V.meId; a.endsAt = now() + 12000; ev("bid", { playerId: V.meId, amount: n }); return delay(send()); },
+    passBid: () => { const a = V.auction; if (!a) return delay(err("경매 중이 아니에요")); a.passed.push(V.meId); ev("auctionEnd", { square: a.square, winnerId: a.highBidderId, amount: a.highBid }); if (a.highBidderId) { V.squares[a.square] = { ownerId: a.highBidderId, level: 0, mortgaged: false }; P(a.highBidderId).cash -= a.highBid; ev("pay", { fromId: a.highBidderId, toId: null, amount: a.highBid, reason: "auction" }); } V.auction = null; V.auctionQueue = Math.max(0, (V.auctionQueue || 0) - 1); V.turn.stage = "done"; return delay(send()); },
     payFine: () => { const me = P(V.meId); me.cash -= 50; me.inWilderness = false; ev("pay", { fromId: me.id, toId: null, amount: 50, reason: "fine" }); ev("leaveWilderness", { playerId: me.id, how: "fine" }); V.turn.stage = "roll"; return delay(send()); },
     useCard: () => { const me = P(V.meId); me.freeCards--; me.inWilderness = false; ev("leaveWilderness", { playerId: me.id, how: "card" }); V.turn.stage = "roll"; return delay(send()); },
-    build: (i) => { const st = V.squares[i]; const g = B.GROUPS[B.SQUARES[i].group]; st.level++; P(V.meId).cash -= g.build; ev("build", { playerId: V.meId, square: i, level: st.level }); ev("pay", { fromId: V.meId, toId: null, amount: g.build, reason: "build" }); return delay(send()); },
-    sell: (i) => { const st = V.squares[i]; const g = B.GROUPS[B.SQUARES[i].group]; st.level--; P(V.meId).cash += g.build / 2; ev("sell", { playerId: V.meId, square: i, level: st.level }); return delay(send()); },
+    build: (i) => { const st = V.squares[i]; const g = B.GROUPS[B.SQUARES[i].group]; st.level++; P(V.meId).cash -= g.build; recountSupply(); ev("build", { playerId: V.meId, square: i, level: st.level }); ev("pay", { fromId: V.meId, toId: null, amount: g.build, reason: "build" }); return delay(send()); },
+    sell: (i) => { const st = V.squares[i]; const g = B.GROUPS[B.SQUARES[i].group]; st.level--; P(V.meId).cash += g.build / 2; recountSupply(); ev("sell", { playerId: V.meId, square: i, level: st.level }); return delay(send()); },
     mortgage: (i) => { V.squares[i].mortgaged = true; P(V.meId).cash += B.SQUARES[i].mortgage; ev("mortgage", { playerId: V.meId, square: i }); return delay(send()); },
     unmortgage: (i) => { V.squares[i].mortgaged = false; P(V.meId).cash -= Math.ceil(B.SQUARES[i].mortgage * 1.1); ev("unmortgage", { playerId: V.meId, square: i }); return delay(send()); },
     payDebt: () => { const me = P(V.meId), d = V.debt; if (me.cash < d.amount) return delay(err("아직 달란트가 모자라요")); me.cash -= d.amount; if (d.toId) P(d.toId).cash += d.amount; ev("pay", { fromId: me.id, toId: d.toId, amount: d.amount, reason: "debt" }); V.debt = null; V.turn.stage = "done"; return delay(send()); },
-    bankrupt: () => { const me = P(V.meId); me.bankrupt = true; ev("bankrupt", { playerId: me.id, toId: V.debt && V.debt.toId }); V.debt = null; Object.keys(V.squares).forEach((k) => { if (V.squares[k].ownerId === me.id) delete V.squares[k]; }); nextTurn(); return delay(send()); },
+    bankrupt: () => { if (V.settings.mode === "endless") return delay(err("무제한 모드에서는 파산할 수 없어요")); const me = P(V.meId); me.bankrupt = true; ev("bankrupt", { playerId: me.id, toId: V.debt && V.debt.toId }); V.debt = null; Object.keys(V.squares).forEach((k) => { if (V.squares[k].ownerId === me.id) delete V.squares[k]; }); nextTurn(); return delay(send()); },
     proposeTrade: (toId, give, get) => { V.trades.push({ id: "t" + (++evId), fromId: V.meId, toId, give, get, at: now() }); ev("tradeOffer", { tradeId: "t" + evId, fromId: V.meId, toId }); return delay(send()); },
-    respondTrade: (id, accept) => { const t = V.trades.find((x) => x.id === id); V.trades = V.trades.filter((x) => x.id !== id); if (t && accept) { (t.give.squares || []).forEach((i) => { V.squares[i].ownerId = t.toId; }); (t.get.squares || []).forEach((i) => { V.squares[i].ownerId = t.fromId; }); P(t.fromId).cash += (t.get.money || 0) - (t.give.money || 0); P(t.toId).cash += (t.give.money || 0) - (t.get.money || 0); ev("trade", { fromId: t.fromId, toId: t.toId, give: t.give, get: t.get }); } else ev("tradeDeclined", { tradeId: id }); return delay(send()); },
+    respondTrade: (id, accept) => { const t = V.trades.find((x) => x.id === id); V.trades = V.trades.filter((x) => x.id !== id); if (t && accept) { (t.give.squares || []).forEach((i) => { V.squares[i].ownerId = t.toId; if (V.squares[i].mortgaged) { const m = B.SQUARES[i].mortgage; V.mortgageFees.push({ playerId: t.toId, square: i, fee: Math.ceil(m * 0.1), liftCost: Math.ceil(m * 1.1) }); } }); (t.get.squares || []).forEach((i) => { V.squares[i].ownerId = t.fromId; }); P(t.fromId).cash += (t.get.money || 0) - (t.give.money || 0); P(t.toId).cash += (t.give.money || 0) - (t.get.money || 0); ev("trade", { fromId: t.fromId, toId: t.toId, give: t.give, get: t.get }); } else ev("tradeDeclined", { tradeId: id }); return delay(send()); },
     cancelTrade: (id) => { V.trades = V.trades.filter((x) => x.id !== id); return delay(send()); },
     endTurn: () => { nextTurn(); return delay(send()); },
     skipTurn: () => { nextTurn(); return delay(send()); },
@@ -206,64 +286,131 @@
     lastSession: () => null,
   };
   // the real app wraps every call to toast errors; do the same here
-  Object.keys(api).forEach((k) => { const f = api[k]; if (k === "serverTime" || k === "lang" || k === "lastSession") return; api[k] = async (...a) => { const r = await f(...a); if (r && r.ok === false && r.error) UI.toast(r.error); return r; }; });
+  Object.keys(api).forEach((k) => { const f = api[k]; if (["serverTime", "lang", "lastSession", "savedGames", "refreshFast"].includes(k)) return; api[k] = async (...a) => { const r = await f(...a); if (r && r.ok === false && r.error) UI.toast(r.error); return r; }; });
 
   UI.init(document.getElementById("app"), api, window.THEME, window.GUIDE || null);
 
+  const endless = () => { V.settings.mode = "endless"; V.settings.roundLimit = 0; };
   const scenes = {
-    home() { V = null; UI.render(null, { code: "" }); },
+    home() { V = null; api.savedGames = () => Promise.resolve([]); UI.render(null, { code: "" }); },
+    homeSaved() { V = null; api.savedGames = () => Promise.resolve(savedList()); UI.render(null, { code: "" }); },
     lobbyHost() { V = baseView("lobby"); V.players[2].online = false; send(); },
+    lobbyBots() {
+      V = baseView("lobby"); endless(); V.settings.pot = true; V.settings.doubleSalary = true;
+      V.players = V.players.slice(0, 2);
+      api.addBot(); api.addBot();
+      setTimeout(() => { V.players[1].ready = true; send(); }, 300);
+    },
     lobbyGuest() { V = baseView("lobby", "p2"); V.players[1].ready = false; send(); },
-    roll() { V = gameView(); send(); },
-    buy() { V = gameView(); V.players[0].pos = 24; V.turn.stage = "buy"; V.pendingBuy = { square: 24, price: 250 }; send(); },
-    auction() { V = gameView(); V.players[0].pos = 24; V.turn.stage = "auction"; V.auction = { square: 24, highBid: 120, highBidderId: "p2", endsAt: now() + 9000, passed: ["p4"] }; send(); },
-    wilderness() { V = gameView(); V.players[0].pos = 9; V.players[0].inWilderness = true; V.players[0].wildernessTries = 1; V.turn.stage = "wilderness"; send(); },
-    debt() { V = gameView(); V.players[0].cash = 40; V.players[0].pos = 29; V.turn.stage = "debt"; V.debt = { playerId: "p1", amount: 375, toId: "p2", reason: "rent" }; send(); },
-    trade() { V = gameView(); V.trades = [{ id: "t1", fromId: "p3", toId: "p1", give: { squares: [10, 5], money: 100, cards: 0 }, get: { squares: [26], money: 0, cards: 1 }, at: now() }]; send(); },
-    others() { V = gameView(); V.turn = { playerId: "p2", stage: "roll", doubles: 0, round: 4 }; V.players[1].online = false; send(); },
-    done() { V = gameView(); V.turn.stage = "done"; send(); },
+    roll() { gameView(); send(); },
+    zoom() { gameView(); send(); setTimeout(() => { if (!document.querySelector(".pl-game.is-zoom")) document.querySelector('[data-act="zoom"]').click(); }, 200); },
+    buy() { gameView(); V.players[0].pos = 24; V.turn.stage = "buy"; V.pendingBuy = { square: 24, price: B.SQUARES[24].price }; delete V.squares[24]; send(); },
+    auction() { gameView(); V.players[0].pos = 24; delete V.squares[24]; V.turn.stage = "auction"; V.auction = { square: 24, highBid: 120, highBidderId: "p2", endsAt: now() + 9000, passed: ["p4"] }; send(); },
+    auctionQueue() {
+      gameView(); V.players[3].bankrupt = true; V.turn = { playerId: "p2", stage: "auction", doubles: 0, round: 6 };
+      delete V.squares[21]; V.auction = { square: 21, highBid: 0, highBidderId: null, endsAt: now() + 12000, passed: [] }; V.auctionQueue = 2;
+      ev("bankrupt", { playerId: "p4", toId: null }); ev("auctionStart", { square: 21 }); send();
+    },
+    wilderness() { gameView(); V.players[0].pos = W; V.players[0].inWilderness = true; V.players[0].wildernessTries = 1; V.turn.stage = "wilderness"; send(); },
+    debt() { gameView(); V.players[0].cash = 40; V.players[0].pos = 34; V.turn.stage = "debt"; V.debt = { playerId: "p1", amount: 1550, toId: "p2", reason: "rent" }; send(); },
+    endlessDebt() {
+      gameView(); endless();
+      const me = P("p1"); me.cash = 30; me.pos = 34; me.forgiven = 220;
+      Object.keys(V.squares).forEach((k) => { const st = V.squares[k]; if (st.ownerId === "p1") { st.level = 0; st.mortgaged = true; } });
+      recountSupply();
+      V.turn.stage = "debt"; V.debt = { playerId: "p1", amount: 1550, toId: "p2", reason: "rent" }; send();
+    },
+    mortgageFee() {
+      gameView();
+      const sq = G("exodus")[1]; V.squares[sq] = { ownerId: "p1", level: 0, mortgaged: true };
+      const m = B.SQUARES[sq].mortgage;
+      V.mortgageFees = [{ playerId: "p1", square: sq, fee: Math.ceil(m * 0.1), liftCost: Math.ceil(m * 1.1) }];
+      ev("trade", { fromId: "p2", toId: "p1", give: { squares: [sq], money: 0, cards: 0 }, get: { squares: [], money: 100, cards: 0 } });
+      send();
+    },
+    paused() { gameView(); endless(); V.paused = { at: now() - 2 * 3600000, by: "p1" }; send(); },
+    botTurn() { gameView(); V.players[2].isBot = true; V.players[2].name = "AI 순례자 1"; V.turn = { playerId: "p3", stage: "roll", doubles: 0, round: 4 }; send(); },
+    autoMe() { gameView(); P("p1").auto = true; send(); },
+    trade() { gameView(); V.trades = [{ id: "t1", fromId: "p3", toId: "p1", give: { squares: [UTILS[0], ROADS[0]], money: 100, cards: 0 }, get: { squares: [G("gospel")[0]], money: 0, cards: 1 }, at: now() }]; send(); },
+    others() { gameView(); V.turn = { playerId: "p2", stage: "roll", doubles: 0, round: 4 }; V.players[1].online = false; send(); },
+    done() { gameView(); V.turn.stage = "done"; send(); },
     end() {
-      if (!V || V.phase === "lobby") V = gameView();
-      V.phase = "ended"; V.turn = null;
+      if (!V || V.phase === "lobby") gameView();
+      V.phase = "ended"; V.turn = null; V.paused = null;
       V.result = { winnerId: "p2", reason: "roundLimit", ranking: [{ id: "p2", worth: 4210, cash: 980 }, { id: "p1", worth: 3120, cash: 1240 }, { id: "p3", worth: 2890, cash: 1510 }, { id: "p4", worth: 1220, cash: 760 }] };
       ev("end", { winnerId: "p2", reason: "roundLimit" });
       send();
     },
   };
-  // scripted animation run: roll → walk → card → rent → build → next turn
+  // scripted animation run: roll → walk → card → back → rent → build → next turn
   function simulate() {
-    if (!V || V.phase !== "playing") { V = gameView(); send(); }
+    if (!V || V.phase !== "playing") { gameView(); send(); }
     const me = P("p1");
     V.turn = { playerId: "p1", stage: "roll", doubles: 0, round: V.turn ? V.turn.round : 4 };
-    me.pos = 14;
+    me.pos = 16;
     send();
     setTimeout(() => {
       ev("roll", { playerId: "p1", d1: 2, d2: 4, doubles: false });
-      const path = [15, 16, 17, 18, 19, 20];
-      ev("move", { playerId: "p1", from: 14, to: 20, path, kind: "walk" });
-      me.pos = 20;
+      const path = [17, 18, 19, 20, 21, 22];
+      ev("move", { playerId: "p1", from: 16, to: 22, path, kind: "walk" });
+      me.pos = 22;
       ev("card", { playerId: "p1", deck: "word", cardId: "w2" });
-      ev("move", { playerId: "p1", from: 20, to: 17, path: [19, 18, 17], kind: "back" });
-      me.pos = 17;
-      V.squares[17] = { ownerId: "p3", level: 0, mortgaged: false };
-      ev("rent", { fromId: "p1", toId: "p3", square: 17, amount: 13 });
-      me.cash -= 13; P("p3").cash += 13;
+      ev("move", { playerId: "p1", from: 22, to: 19, path: [21, 20, 19], kind: "back" });
+      me.pos = 19;
+      const st = V.squares[19];
+      const amt = B.SQUARES[19].rent[st ? st.level : 0];
+      ev("rent", { fromId: "p1", toId: "p3", square: 19, amount: amt });
+      me.cash -= amt; P("p3").cash += amt;
       ev("salary", { playerId: "p2", amount: 200 }); P("p2").cash += 200;
-      V.squares[3].level = 3;
-      ev("build", { playerId: "p1", square: 3, level: 3 });
+      const pat = G("patriarchs")[1];
+      V.squares[pat].level = 3; recountSupply();
+      ev("build", { playerId: "p1", square: pat, level: 3 });
       ev("pay", { fromId: "p1", toId: null, amount: 50, reason: "build" }); me.cash -= 50;
-      ev("buy", { playerId: "p4", square: 33 - 1, price: 180 }); V.squares[32] = { ownerId: "p4", level: 0, mortgaged: false }; P("p4").cash -= 180;
+      ev("buy", { playerId: "p4", square: 33 - 1, price: B.SQUARES[32].price }); V.squares[32] = { ownerId: "p4", level: 0, mortgaged: false }; P("p4").cash -= B.SQUARES[32].price;
       V.turn = { playerId: "p2", stage: "roll", doubles: 0, round: V.turn.round };
       ev("turn", { playerId: "p2", round: V.turn.round });
       send();
     }, 400);
   }
+  // nearest-utility card: jump forward past 새벽 기도, roll fresh dice for the rent
+  function simulateCard() {
+    if (!V || V.phase !== "playing") { gameView(); send(); }
+    const me = P("p1");
+    V.turn = { playerId: "p1", stage: "roll", doubles: 0, round: V.turn ? V.turn.round : 4 };
+    const card = B.SQUARES.findIndex((q, i) => i > N / 2 && q.type === "card" && q.deck === "grace");
+    me.pos = card - 3; send();
+    setTimeout(() => {
+      ev("roll", { playerId: "p1", d1: 1, d2: 2, doubles: false });
+      ev("move", { playerId: "p1", from: card - 3, to: card, path: [card - 2, card - 1, card], kind: "walk" });
+      ev("card", { playerId: "p1", deck: "grace", cardId: "g13" });
+      const u = UTILS.find((x) => x > card) != null ? UTILS.find((x) => x > card) : UTILS[0];
+      const path = []; for (let k = card + 1; ; k++) { path.push(k % N); if (k % N === u) break; }
+      ev("move", { playerId: "p1", from: card, to: u, path, kind: "jump" });
+      if (path.includes(0)) { ev("salary", { playerId: "p1", amount: 200 }); me.cash += 200; }
+      me.pos = u;
+      ev("roll", { playerId: "p1", d1: 5, d2: 6, doubles: false, purpose: "card" });
+      const owner = V.squares[u] ? V.squares[u].ownerId : "p3";
+      ev("rent", { fromId: "p1", toId: owner, square: u, amount: 110 }); me.cash -= 110; P(owner).cash += 110;
+      V.turn.stage = "done";
+      send();
+    }, 400);
+  }
+  function simulateV2() {
+    if (!V || V.phase !== "playing") { gameView(); send(); }
+    endless();
+    P("p4").auto = true; ev("auto", { playerId: "p4", on: true });
+    P("p3").cash -= 0; ev("forgive", { playerId: "p3", toId: "p2", amount: 340 }); P("p2").cash += 340; P("p3").forgiven += 340;
+    ev("rejoin", { playerId: "p2" });
+    send();
+    setTimeout(() => { V.paused = { at: now(), by: "p1" }; ev("pause", { playerId: "p1" }); send(); }, 2500);
+  }
   window.dev = {
-    scene(n) { clearTimeout(botTimer); (scenes[n] || scenes.home)(); },
-    simulate,
+    scene(n) { clearTimeout(botTimer); (scenes[n] || scenes.home)(); scheduleBot(); },
+    simulate, simulateCard, simulateV2,
     emote() { if (!V) return; const p = V.players[1]; p.emote = { emoji: ["🙏", "🔥", "😂", "👏"][Math.floor(Math.random() * 4)], at: now() }; send(); },
     toggleBots() { bots = !bots; UI.toast(bots ? "봇 자동 진행 켜짐" : "봇 자동 진행 꺼짐"); scheduleBot(); },
     get view() { return V; },
+    api,
   };
   const s = new URLSearchParams(location.search).get("scene");
   dev.scene(s || "home");

@@ -32,7 +32,7 @@ export function makeHandler({ url, key, table = "pl_rooms" }) {
     return rows[0] || null;
   }
   async function insert(code, state) {
-    const r = await tfetch(rest, { method: "POST", headers: { ...H, Prefer: "return=minimal" }, body: JSON.stringify({ code, state, v: state.v }) });
+    const r = await tfetch(rest, { method: "POST", headers: { ...H, Prefer: "return=minimal" }, body: JSON.stringify({ code, state, v: state.v, keep: keepOf(state) }) });
     if (r.status === 409) return false;
     if (!r.ok) throw new Error(`insert ${r.status} ${await r.text()}`);
     return true;
@@ -44,7 +44,7 @@ export function makeHandler({ url, key, table = "pl_rooms" }) {
       r = await tfetch(`${rest}?code=eq.${encodeURIComponent(code)}&v=eq.${prevV}&select=code`, {
         method: "PATCH",
         headers: { ...H, Prefer: "return=representation" },
-        body: JSON.stringify({ state, v: state.v, updated_at: new Date().toISOString() }),
+        body: JSON.stringify({ state, v: state.v, keep: keepOf(state), updated_at: new Date().toISOString() }),
       });
     } catch (e) {
       if (!isTimeout(e)) throw e;
@@ -56,7 +56,9 @@ export function makeHandler({ url, key, table = "pl_rooms" }) {
     return (await r.json()).length > 0;
   }
   async function cleanup(now) {
-    await tfetch(`${rest}?updated_at=lt.${new Date(now - 3 * 864e5).toISOString()}`, { method: "DELETE", headers: H }).catch(() => {});
+    // ordinary rooms go after 3 idle days; kept rooms (endless or paused games) after 60
+    await tfetch(`${rest}?updated_at=lt.${new Date(now - 3 * 864e5).toISOString()}&keep=is.false`, { method: "DELETE", headers: H }).catch(() => {});
+    await tfetch(`${rest}?updated_at=lt.${new Date(now - 60 * 864e5).toISOString()}`, { method: "DELETE", headers: H }).catch(() => {});
   }
   // reply right away; the realtime ping finishes in the background (EdgeRuntime keeps it alive)
   function later(p) {
@@ -72,6 +74,8 @@ export function makeHandler({ url, key, table = "pl_rooms" }) {
       body: JSON.stringify({ messages: [{ topic: `pl:${code}`, event: "update", payload: { v }, private: false }] }),
     }).catch(() => {});
   }
+  // endless games and paused games are meant to last for days: keep them out of the short cleanup
+  const keepOf = (state) => !!(state && ((state.settings && state.settings.mode === "endless") || state.paused));
   const normCode = (c) => String(c ?? "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 6);
 
   async function handle(body) {
@@ -98,8 +102,15 @@ export function makeHandler({ url, key, table = "pl_rooms" }) {
       const state = row.state;
       const prevV = row.v;
       if (action === "join") {
-        const r = E.joinPlayer(state, body.name, body.token, { now, tokenKey: body.tokenKey });
-        if (r.error) return { ok: false, ...errFields(r) };
+        const r = E.joinPlayer(state, body.name, body.token, { now, tokenKey: body.tokenKey, pin: body.pin });
+        if (r.error) {
+          // a wrong PIN still changes the room (the lockout count): save it, then report the error
+          if (r.changed) {
+            state.v += 1;
+            if (!(await save(code, state, prevV))) continue;
+          }
+          return { ok: false, ...errFields(r) };
+        }
         if (r.changed) state.v += 1;
         if (!(await save(code, state, prevV))) continue;
         if (r.changed) later(broadcast(code, state.v));

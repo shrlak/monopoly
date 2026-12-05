@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="남은 성전">
+<title>남은 성전</title>
+<defs>
+  <linearGradient id="supply-temple-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff3c4"/><stop offset=".25" stop-color="#f4d27a"/><stop offset=".55" stop-color="#e3b448"/><stop offset=".8" stop-color="#b8862a"/><stop offset="1" stop-color="#80591a"/></linearGradient>
+  <linearGradient id="supply-temple-marble" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#eef0f5"/><stop offset="1" stop-color="#b9bfcc"/></linearGradient>
+  <linearGradient id="supply-temple-step" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f4ead5"/><stop offset="1" stop-color="#cdb98c"/></linearGradient>
+  <radialGradient id="supply-temple-glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff2c2" stop-opacity=".9"/><stop offset="1" stop-color="#fff2c2" stop-opacity="0"/></radialGradient>
+</defs>
+<circle cx="16" cy="13" r="14" fill="url(#supply-temple-glow)"/>
+<!-- roof -->
+<path d="M3 12 L16 4 L29 12 Z" fill="url(#supply-temple-gold)" stroke="#2b2340" stroke-width="1.2" stroke-linejoin="round"/>
+<rect x="3.5" y="12" width="25" height="3" rx=".6" fill="url(#supply-temple-gold)" stroke="#2b2340" stroke-width="1.1"/>
+<path d="M16 4 V1.4" stroke="#2b2340" stroke-width="1.1" stroke-linecap="round"/>
+<circle cx="16" cy="9" r="1.4" fill="#fff3c4" stroke="#b07d22" stroke-width=".6"/>
+<!-- columns -->
+<g fill="url(#supply-temple-marble)" stroke="#2b2340" stroke-width="1.1" stroke-linejoin="round">
+  <rect x="5.4" y="15" width="3.6" height="10"/>
+  <rect x="11.4" y="15" width="3.6" height="10"/>
+  <rect x="17" y="15" width="3.6" height="10"/>
+  <rect x="23" y="15" width="3.6" height="10"/>
+</g>
+<!-- steps -->
+<rect x="3" y="25" width="26" height="2.6" rx=".5" fill="url(#supply-temple-step)" stroke="#2b2340" stroke-width="1.1"/>
+<rect x="1.6" y="27.6" width="28.8" height="2.8" rx=".5" fill="url(#supply-temple-step)" stroke="#2b2340" stroke-width="1.1"/>
+<path d="M5 11 L16 4.6" stroke="#fff" stroke-width=".8" stroke-linecap="round" opacity=".85"/>
+</svg>

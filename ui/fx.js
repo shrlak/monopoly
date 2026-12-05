@@ -16,7 +16,7 @@
   })();
   function asset(p) { return ASSET_BASE + p; }
 
-  var cfg = { root: null, boardEl: null, squareRect: null, tokenEl: null, cashEl: null, potEl: null };
+  var cfg = { root: null, boardEl: null, squareRect: null, tokenEl: null, cashEl: null, potEl: null, supplyEl: null };
   var reducedOverride = null;
   var mq = null;
   try { mq = W.matchMedia ? W.matchMedia("(prefers-reduced-motion: reduce)") : null; } catch (e) { mq = null; }
@@ -123,7 +123,12 @@
   }
   function boardRect() { return rectOf(cfg.boardEl) || rectOf(cfg.root) || viewRect(); }
   function boardCentre() { return centre(boardRect()); }
-  function wildIndex() { return (W.BOARD && typeof W.BOARD.WILDERNESS === "number") ? W.BOARD.WILDERNESS : 9; }
+  function wildIndex() {
+    var B = W.BOARD;
+    if (B && typeof B.WILDERNESS === "number") return B.WILDERNESS;
+    if (B && Array.isArray(B.SQUARES)) for (var i = 0; i < B.SQUARES.length; i++) if (B.SQUARES[i] && B.SQUARES[i].type === "wilderness") return i;
+    return -1; // unknown: never guess an index
+  }
   function curShort() { return (W.BOARD && W.BOARD.CURRENCY && W.BOARD.CURRENCY.short) || (W.THEME && W.THEME.moneyShort) || "T"; }
   function term(k, d) { return (W.THEME && W.THEME.terms && W.THEME.terms[k]) || d; }
   function fmtNum(v) { return Math.round(v).toLocaleString("en-US"); }
@@ -279,6 +284,30 @@
     sparkle: function () {
       [0, 0.07, 0.14].forEach(function (t, i) { tone({ f: 1568 * (1 + i * 0.26), d: 0.25, v: 0.035, t: t, a: 0.005 }); });
     },
+    grace: function () { // soft bells, rising, with a breath of shimmer
+      [523.25, 659.25, 783.99, 1046.5].forEach(function (f, i) {
+        tone({ f: f, t: i * 0.16, a: 0.02, d: 1.4 - i * 0.15, v: 0.055 });
+        tone({ f: f * 2.01, t: i * 0.16 + 0.005, a: 0.01, d: 0.5, v: 0.014 });
+      });
+      noise({ t: 0.2, a: 0.5, d: 1.1, v: 0.035, type: "highpass", f: 6500, q: 0.5 });
+    },
+    gavel: function () { // wooden knock on a sounding block
+      noise({ d: 0.05, v: 0.42, f: 950, q: 2.2 });
+      tone({ type: "triangle", f: 330, f2: 170, d: 0.12, v: 0.34 });
+      tone({ f: 640, f2: 560, d: 0.09, v: 0.1, t: 0.003 });
+      noise({ t: 0.015, d: 0.09, v: 0.1, type: "lowpass", f: 500, q: 0.7 });
+    },
+    lamp: function () { // calm, warm chord
+      tone({ f: 392, a: 0.25, d: 1.3, v: 0.05 });
+      tone({ f: 587.33, a: 0.3, d: 1.2, v: 0.04, t: 0.06 });
+      tone({ f: 783.99, a: 0.3, d: 1.0, v: 0.025, t: 0.12 });
+    },
+    unpause: function () {
+      tone({ type: "triangle", f: 523.25, a: 0.02, d: 0.3, v: 0.06 });
+      tone({ type: "triangle", f: 783.99, a: 0.02, d: 0.5, v: 0.06, t: 0.12 });
+    },
+    pulse: function () { tone({ f: 1250, f2: 900, d: 0.05, v: 0.06 }); },
+    focus: function () { tone({ f: 1046.5, a: 0.01, d: 0.35, v: 0.04 }); tone({ f: 1568, a: 0.01, d: 0.25, v: 0.02, t: 0.05 }); },
     win: function () { // short, gentle fanfare
       var notes = [[523.25, 0], [659.25, 0.13], [783.99, 0.26], [1046.5, 0.42]];
       notes.forEach(function (n, i) {
@@ -354,6 +383,25 @@
       { offset: 0.3, transform: "translate(-50%,-50%) translateY(-12px) scale(1)", opacity: 1 },
       { transform: "translate(-50%,-50%) translateY(-40px) scale(1)", opacity: 0 },
     ], { duration: ms, delay: delay || 0, easing: "ease-out", fill: "both" }).then(function () { rm(e); });
+  }
+  // Soft concentric ripple on the board surface where something landed. Not awaited.
+  function ripple(p, size, opts) {
+    opts = opts || {};
+    if (reduced() || hidden()) return;
+    var L = layer(), n = opts.n || 2;
+    for (var i = 0; i < n; i++) {
+      (function (i) {
+        var r = mk("div", "fx-ripple" + (opts.dark ? " fx-ripple-dark" : ""), L);
+        var s = size * (1 + i * 0.25);
+        r.style.width = r.style.height = px(s);
+        r.style.left = px(p.x - s / 2); r.style.top = px(p.y - s / 2);
+        r.style.opacity = "0";
+        anim(r, [
+          { transform: "scale(0.25)", opacity: 0.75 - i * 0.2 },
+          { transform: "scale(1)", opacity: 0 },
+        ], { duration: 520 + i * 120, delay: i * 90, easing: "cubic-bezier(.1,.6,.3,1)", fill: "forwards" }).then(function () { rm(r); });
+      })(i);
+    }
   }
 
   // ---------------------------------------------------------------- 3D dice
@@ -439,6 +487,19 @@
     return { x: lerp(a.x, b.x, k), y: lerp(a.y, b.y, k), h: lerp(a.h, b.h, k), d: lerp(a.d, b.d, k) };
   }
 
+  // Ghost cube for the motion trail: plain faces, opacity on the faces (never on a preserve-3d parent).
+  function buildGhost(plane, s) {
+    var g = mk("div", "fx-die fx-die-ghost", plane);
+    g.style.width = g.style.height = px(s);
+    g.style.marginLeft = g.style.marginTop = px(-s / 2);
+    g.style.setProperty("--s", px(s));
+    g.style.setProperty("--o", "0");
+    for (var f = 1; f <= 6; f++) {
+      var face = mk("div", "fx-ghost-face", g);
+      face.style.transform = FACE_CSS[f] + "translateZ(" + px(s / 2) + ")";
+    }
+    return g;
+  }
   function buildDie(plane, s, value) {
     var die = mk("div", "fx-die", plane);
     die.style.width = die.style.height = px(s);
@@ -508,6 +569,10 @@
       var shadow = mk("div", "fx-die-shadow", plane);
       shadow.style.width = shadow.style.height = px(s * 1.15);
       shadow.style.marginLeft = shadow.style.marginTop = px(-s * 0.575);
+      var contact = mk("div", "fx-die-contact", plane);
+      contact.style.width = contact.style.height = px(s * 1.02);
+      contact.style.marginLeft = contact.style.marginTop = px(-s * 0.51);
+      contact.style.opacity = "0";
       var glow = null;
       if (doubles) {
         glow = mk("div", "fx-die-glow", plane);
@@ -515,25 +580,45 @@
         glow.style.marginLeft = glow.style.marginTop = px(-s * 1.3);
         glow.style.transform = "translate3d(" + px(tgt.x * B) + "," + px(tgt.y * B) + ",0.5px)";
       }
+      var ghosts = reduced() || hidden() ? [] : [buildGhost(plane, s), buildGhost(plane, s)];
       var die = buildDie(plane, s, v);
       return {
-        sim: sim, start: start, axis: axis, Mfinal: Mfinal, die: die, shadow: shadow, glow: glow,
+        sim: sim, start: start, axis: axis, Mfinal: Mfinal, die: die, shadow: shadow, contact: contact, glow: glow, ghosts: ghosts,
         theta: Math.PI * 2 * rand(2.4, 3.6), psi: rand(-2.2, 2.2), hitIdx: 0, delay: k ? rand(0.03, 0.07) : 0,
       };
     });
 
-    function pose(dd, t) {
+    function poseAt(dd, t) {
       var tt = Math.max(0, t - dd.delay);
       var sm = sample(dd.sim, Math.min(tt, dd.sim.T));
       var p = clamp(0.72 * (sm.d / dd.sim.dist) + 0.28 * ease.outCubic(clamp(tt / dd.sim.T, 0, 1)), 0, 1);
       var rem = 1 - p;
       var M = mMul(mRot(dd.axis[0], dd.axis[1], dd.axis[2], -dd.theta * rem), mMul(mRot(0, 0, 1, dd.psi * rem), dd.Mfinal));
-      var x = (dd.start.x + sm.x) * B, y = (dd.start.y + sm.y) * B, h = sm.h * B;
+      return { M: M, x: (dd.start.x + sm.x) * B, y: (dd.start.y + sm.y) * B, h: sm.h * B, sh: sm.h, rem: rem, tt: tt };
+    }
+    function pose(dd, t) {
+      var q = poseAt(dd, t), M = q.M, x = q.x, y = q.y, h = q.h, tt = q.tt;
       dd.die.el.style.transform = css3d(M, x, y, h + s / 2);
       shadeDie(dd.die, M);
-      var hk = sm.h / 0.25;
+      var hk = q.sh / 0.25;
       dd.shadow.style.transform = "translate3d(" + px(x + h * 0.35) + "," + px(y + h * 0.25) + ",0.3px) scale(" + (1 + hk * 0.8).toFixed(3) + ")";
-      dd.shadow.style.opacity = (0.55 * (1 - clamp(hk, 0, 0.85))).toFixed(3);
+      dd.shadow.style.opacity = (0.5 * (1 - clamp(hk, 0, 0.85))).toFixed(3);
+      // tight contact shadow: only when the die actually touches the table
+      dd.contact.style.transform = "translate3d(" + px(x + 1) + "," + px(y + 1.5) + ",0.4px)";
+      dd.contact.style.opacity = (0.62 * (1 - clamp(hk * 5, 0, 1))).toFixed(3);
+      // motion trail: ghosts at slightly earlier poses, stronger the faster the die moves/spins
+      for (var g = 0; g < dd.ghosts.length; g++) {
+        var lag = (g + 1) * 0.024;
+        var o = 0;
+        if (t < 90) {
+          var gq = poseAt(dd, t - lag);
+          var move = Math.hypot(x - gq.x, y - gq.y, h - gq.h) + s * 0.45 * Math.abs(gq.rem - q.rem) * dd.theta;
+          o = clamp((move - s * 0.12) / (s * 0.9), 0, 1) * (g ? 0.13 : 0.24);
+          dd.ghosts[g].style.transform = css3d(gq.M, gq.x, gq.y, gq.h + s / 2 - 0.5);
+        }
+        dd.ghosts[g].style.setProperty("--o", o.toFixed(3));
+        dd.ghosts[g].style.visibility = o > 0.005 ? "visible" : "hidden";
+      }
       while (dd.hitIdx < dd.sim.hits.length && dd.sim.hits[dd.hitIdx].t <= tt) {
         var hv = dd.sim.hits[dd.hitIdx].v; dd.hitIdx++;
         play("hit", { v: clamp(hv / 1.6, 0.15, 1) });
@@ -686,7 +771,7 @@
 
   async function walk(c0, pts, set, setShadow, cellMin, back) {
     var n = pts.length;
-    var d = back ? 215 : (n <= 4 ? 175 : Math.max(92, 175 - (n - 4) * 9));
+    var d = back ? 215 : (n <= 4 ? 175 : Math.max(n > 16 ? 70 : 92, 175 - (n - 4) * 9));
     var H = clamp(cellMin * (back ? 0.4 : 0.55), 12, 34);
     var cur = c0;
     for (var k = 0; k < n; k++) {
@@ -708,9 +793,10 @@
       play("step");
       cur = to;
     }
-    // final landing: squash, overshoot, settle
+    // final landing: squash, overshoot, settle, and a small ripple runs through the board
     play("thud");
     dust(cur, { n: 6, spread: clamp(cellMin * 0.5, 14, 30), size: 9 });
+    ripple(cur, clamp(cellMin * 2.1, 44, 96));
     await tween(200, function (t) {
       var sy = 1 - 0.18 * (1 - t) * Math.cos(t * Math.PI * 1.5);
       set(cur, 0, 1 + (1 - sy) * 0.7, sy, 0);
@@ -736,6 +822,7 @@
     });
     play("thud");
     dust(to, { n: 8, spread: clamp(cellMin * 0.6, 16, 34), size: 10 });
+    ripple(to, clamp(cellMin * 2.5, 50, 110), { n: 3 });
     await tween(220, function (t) {
       var sy = 1 - 0.2 * (1 - t) * Math.cos(t * Math.PI * 1.5);
       set(to, 0, 1 + (1 - sy) * 0.7, sy, 0);
@@ -767,6 +854,7 @@
     });
     play("bad");
     ring(to, 70, "fx-ring-dark", 600);
+    ripple(to, 110, { n: 2, dark: true });
     dust(to, { n: 10, spread: 30, size: 12, dark: true });
     await tween(260, function (t) {
       var sy = 1 - 0.26 * (1 - t) * Math.cos(t * Math.PI * 1.5);
@@ -808,6 +896,20 @@
     return "";
   }
 
+  // Shrink the card's type until everything fits on the face (long titles or texts).
+  function fitCard(front, card) {
+    try {
+      var len = String(card.title || "").length;
+      var k = len > 14 ? 0.8 : len > 10 ? 0.9 : 1;
+      front.style.setProperty("--fit", String(k));
+      if (!(front.clientHeight > 0)) return;
+      for (var i = 0; i < 10 && front.scrollHeight > front.clientHeight + 1 && k > 0.55; i++) {
+        k = Math.round((k - 0.06) * 100) / 100;
+        front.style.setProperty("--fit", String(k));
+      }
+      if (front.scrollHeight > front.clientHeight + 1) front.classList.add("fx-card-tight");
+    } catch (e) { warn(e); }
+  }
   async function cardFlip(deck, card) {
     deck = deck === "word" ? "word" : "grace";
     card = card || {};
@@ -842,6 +944,7 @@
     if (badge) { var bd = mk("div", "fx-card-badge", front); bd.textContent = badge; }
     if (card.ref) { var rf = mk("div", "fx-card-ref", front); rf.textContent = card.ref; }
     var hint = mk("div", "fx-card-hint", front); hint.textContent = "탭하면 닫혀요";
+    fitCard(front, card);
 
     var closeNow;
     var closed = new Promise(function (res) { closeNow = res; });
@@ -930,14 +1033,16 @@
     var lastWritten = null;
     setTimeout(function () {
       if (tickTok && tickTok.get(node) !== token) return;
+      if (node.isConnected === false || String(node.getAttribute("data-cash")) !== String(target)) return; // re-rendered meanwhile
       lastWritten = write(old);
       node.classList.add(target > old ? "fx-cash-up" : "fx-cash-down");
       tween(ms, function (t) {
         if (tickTok && tickTok.get(node) !== token) return;
+        if (node.isConnected === false) { token = null; return; } // ui.js replaced the badge; the new one is already right
         if (lastWritten != null && node.textContent !== lastWritten) { token = null; return; } // someone re-rendered
         lastWritten = write(lerp(old, target, ease.outCubic(t)));
       }).then(function () {
-        setTimeout(function () { node.classList.remove("fx-cash-up", "fx-cash-down"); }, 350);
+        setTimeout(function () { try { node.classList.remove("fx-cash-up", "fx-cash-down"); } catch (e) { /* ignore */ } }, 350);
       });
     }, delay || 0);
   }
@@ -947,8 +1052,10 @@
   }
   function coinEl(parent) {
     var c = mk("div", "fx-coin", parent);
-    mk("i", "fx-coin-face", c).textContent = "T";
+    mk("i", "fx-coin-face", c).textContent = curShort().charAt(0) || "T";
     mk("b", "fx-coin-shine", c);
+    c._edge = mk("b", "fx-coin-edge", c);
+    c._glint = mk("i", "fx-coin-glint", c);
     return c;
   }
 
@@ -993,8 +1100,11 @@
           var x = v * v * k.s.x + 2 * v * e * k.m.x + e * e * k.e.x;
           var y = v * v * k.s.y + 2 * v * e * k.m.y + e * e * k.e.y;
           var sc = 0.75 + 0.4 * Math.sin(Math.PI * u);
-          var sx = 0.22 + 0.78 * Math.abs(Math.cos(k.spin * u));
+          var cs = Math.abs(Math.cos(k.spin * u));
+          var sx = 0.22 + 0.78 * cs;
           k.el.style.transform = "translate(" + px(x - 11) + "," + px(y - 11) + ") scale(" + (sc * sx).toFixed(3) + "," + sc.toFixed(3) + ")";
+          if (k.el._edge) k.el._edge.style.opacity = ((1 - cs) * 0.75).toFixed(2);
+          if (k.el._glint) k.el._glint.style.opacity = (Math.pow(cs, 16) * Math.sin(Math.PI * u)).toFixed(2);
           k.el.style.opacity = String(u < 0.1 ? u / 0.1 : u > 0.92 ? (1 - u) / 0.08 : 1);
           if (u >= 1 && !k.landed) {
             k.landed = true;
@@ -1254,10 +1364,362 @@
       { duration: 380, easing: "ease-out" });
   }
 
+  // ---------------------------------------------------------------- v2: grace (은혜의 탕감)
+  var DOVE_SVG = '<svg viewBox="0 0 80 50" aria-hidden="true">' +
+    '<path class="fx-dove-body" d="M4 40c4-4 5-7 4-10 10-4 22-4 36-2 8-4 15-6 22-4 4 1 6 3 10 3-4 2-7 3-10 4-6 7-18 9-30 7-10-1-20-2-32 2z" fill="currentColor"/>' +
+    '<g class="fx-dove-wing"><path d="M30 30c-2-12 4-22 18-28-2 10-2 18 2 26z" fill="currentColor"/></g>' +
+    '<circle cx="68" cy="26.5" r="1.2" fill="#6b5a2e"/></svg>';
+
+  async function grace(playerId) {
+    var target = call(cfg.cashEl, playerId), tokEl = call(cfg.tokenEl, playerId);
+    var tr = rectOf(target) || rectOf(tokEl);
+    var p = tr ? centre(tr) : boardCentre();
+    var red = reduced() || hidden();
+    var L = layer(), vw = W.innerWidth || 360;
+    var bw = clamp((tr ? tr.width : 60) * 1.5, 70, 150);
+    var beam = mk("div", "fx-beam", L);
+    beam.style.left = px(p.x - bw / 2); beam.style.top = "0px";
+    beam.style.width = px(bw); beam.style.height = px(Math.max(40, p.y + 14));
+    beam.style.opacity = "0";
+    var pool = mk("div", "fx-pool", L);
+    var pw = bw * 1.3;
+    pool.style.width = px(pw); pool.style.height = px(pw * 0.42);
+    pool.style.left = px(p.x - pw / 2); pool.style.top = px(p.y - pw * 0.21);
+    pool.style.opacity = "0";
+    var label = mk("div", "fx-grace-text", L);
+    label.textContent = "은혜의 탕감";
+    var ly = p.y < 90 ? p.y + (tr ? tr.height / 2 : 0) + 30 : p.y - (tr ? tr.height / 2 : 0) - 34;
+    label.style.left = px(clamp(p.x, 80, vw - 80)); label.style.top = px(ly);
+    label.style.opacity = "0";
+    var dove = mk("div", "fx-dove", L);
+    var ds = clamp(bw * 0.55, 40, 64);
+    dove.style.width = px(ds); dove.style.height = px(ds * 0.625);
+    dove.innerHTML = DOVE_SVG;
+    dove.style.opacity = "0";
+    play("grace");
+    try {
+      var beamIn = anim(beam, [{ opacity: 0, transform: "scaleX(0.35)" }, { opacity: 1, transform: "scaleX(1)" }],
+        { duration: red ? 200 : 600, easing: "cubic-bezier(.2,.7,.3,1)", fill: "forwards" });
+      anim(pool, [{ opacity: 0, transform: "scale(0.5)" }, { opacity: 1, transform: "scale(1)" }],
+        { duration: red ? 200 : 700, delay: red ? 0 : 200, easing: "ease-out", fill: "forwards" });
+      anim(label, [{ opacity: 0, transform: "translate(-50%,-50%) translateY(10px) scale(0.92)" },
+        { opacity: 1, transform: "translate(-50%,-50%) translateY(0) scale(1)" }],
+        { duration: red ? 200 : 600, delay: red ? 0 : 500, easing: "cubic-bezier(.2,.8,.3,1.2)", fill: "forwards" });
+      if (red) {
+        dove.style.transform = "translate(" + px(p.x - ds / 2) + "," + px(Math.max(4, p.y - ds * 1.6)) + ")";
+        await anim(dove, [{ opacity: 0 }, { opacity: 0.95 }], { duration: 200, fill: "forwards" });
+        await beamIn;
+        await sleep(700);
+      } else {
+        // the dove glides down the beam, hovers over the badge, then rises away
+        var hover = { x: p.x - ds / 2, y: Math.max(6, p.y - ds * 1.55) };
+        var from = { x: p.x - ds / 2 - Math.min(110, vw * 0.25), y: -ds };
+        var ctrl = { x: p.x - ds / 2 + 40, y: lerp(from.y, hover.y, 0.35) };
+        await sleep(150);
+        await tween(900, function (t) {
+          var e = ease.outCubic(t), u = 1 - e;
+          var x = u * u * from.x + 2 * u * e * ctrl.x + e * e * hover.x;
+          var y = u * u * from.y + 2 * u * e * ctrl.y + e * e * hover.y;
+          dove.style.opacity = String(clamp(t / 0.25, 0, 1));
+          dove.style.transform = "translate(" + px(x) + "," + px(y) + ") rotate(" + (lerp(18, -4, e)).toFixed(2) + "deg)";
+        });
+        sparkle(p, { n: 9, spread: clamp(bw * 0.45, 26, 60) });
+        ring(p, clamp(bw * 0.9, 60, 120), "fx-ring-light", 800);
+        var tk = rectOf(tokEl);
+        if (tk && tokEl !== target) { ring(centre(tk), clamp(tk.width * 2.4, 40, 80), "fx-ring-light", 800); sparkle(centre(tk), { n: 5, spread: 18 }); }
+        await tween(800, function (t) {
+          var bob = Math.sin(t * Math.PI * 2) * 3;
+          dove.style.transform = "translate(" + px(hover.x) + "," + px(hover.y + bob) + ") rotate(" + (-4 + Math.sin(t * Math.PI * 2) * 2).toFixed(2) + "deg)";
+        });
+        var away = { x: hover.x + Math.min(140, vw * 0.3), y: -ds * 1.4 };
+        await tween(750, function (t) {
+          var e = ease.inCubic(t);
+          dove.style.transform = "translate(" + px(lerp(hover.x, away.x, e)) + "," + px(lerp(hover.y, away.y, e)) + ") rotate(" + (lerp(-4, -22, e)).toFixed(2) + "deg)";
+          dove.style.opacity = String(1 - clamp((t - 0.55) / 0.45, 0, 1));
+        });
+      }
+      await Promise.all([
+        anim(beam, [{ opacity: 1 }, { opacity: 0 }], { duration: red ? 200 : 600, fill: "forwards" }),
+        anim(pool, [{ opacity: 1 }, { opacity: 0 }], { duration: red ? 200 : 600, fill: "forwards" }),
+        anim(label, [{ opacity: 1, transform: "translate(-50%,-50%)" }, { opacity: 0, transform: "translate(-50%,-50%) translateY(-10px)" }],
+          { duration: red ? 200 : 600, fill: "forwards" }),
+        anim(dove, [{ opacity: Number(dove.style.opacity) || 0 }, { opacity: 0 }], { duration: 150, fill: "forwards" }),
+      ]);
+    } finally { rm(beam); rm(pool); rm(label); rm(dove); }
+  }
+
+  // ---------------------------------------------------------------- v2: pause / resume
+  var LAMP_SVG = '<svg viewBox="0 0 64 64" aria-hidden="true">' +
+    '<g class="fx-lamp-flame"><path d="M33 8c4 6 7 10 7 15a7 7 0 0 1-14 0c0-5 3-9 7-15z" fill="#ffd36b"/>' +
+    '<path d="M33 15c2 3 3.5 5.5 3.5 8a3.5 3.5 0 0 1-7 0c0-2.5 1.5-5 3.5-8z" fill="#fff6d0"/></g>' +
+    '<path d="M8 38c6-4 16-6 26-6 9 0 15 2 20 5l6-3c-1 4-3 7-6 8-4 6-12 9-21 9-11 0-20-4-25-11z" fill="#c99a2e"/>' +
+    '<path d="M10 39c6 6 14 9 24 9s16-3 20-7" fill="none" stroke="#8a6416" stroke-width="2" stroke-linecap="round"/>' +
+    '<path d="M24 50h20l3 6H21z" fill="#a37a22"/><path d="M30 31h6v4h-6z" fill="#8a6416"/></svg>';
+  var pauseSt = null;
+  function pauseHost() {
+    var b = cfg.boardEl;
+    try {
+      if (b && b.isConnected !== false && b.appendChild) {
+        var pos = W.getComputedStyle(b).position;
+        if (pos && pos !== "static") return { host: b, inBoard: true };
+      }
+    } catch (e) { /* ignore */ }
+    return { host: layer(), inBoard: false };
+  }
+  function placePause(st) {
+    if (!st || st.inBoard) return;
+    var r = boardRect();
+    st.el.style.left = px(r.left); st.el.style.top = px(r.top);
+    st.el.style.width = px(r.width); st.el.style.height = px(r.height);
+  }
+  async function pause(on) {
+    var red = reduced() || hidden();
+    if (on === false || on === 0) {
+      var st = pauseSt;
+      pauseSt = null;
+      if (!st) return;
+      try { W.removeEventListener("resize", st.onResize); } catch (e) { /* ignore */ }
+      play("unpause");
+      st.el.classList.add("fx-pause-off");
+      var glow = mk("div", "fx-pause-glow", st.el);
+      anim(glow, [{ opacity: 0 }, { offset: 0.35, opacity: 1 }, { opacity: 0 }], { duration: red ? 300 : 900, fill: "forwards" });
+      await anim(st.el, [{ opacity: 1 }, { opacity: 0 }], { duration: red ? 250 : 900, easing: "ease-in-out", fill: "forwards" });
+      rm(st.el);
+      return;
+    }
+    if (pauseSt && pauseSt.el.isConnected !== false) return; // already showing
+    if (pauseSt) { try { W.removeEventListener("resize", pauseSt.onResize); } catch (e) { /* ignore */ } pauseSt = null; }
+    var h = pauseHost();
+    var el = mk("div", "fx-pause" + (h.inBoard ? " fx-pause-inboard" : ""), h.host);
+    el.setAttribute("aria-hidden", "true");
+    var lamp = mk("div", "fx-lamp", el);
+    mk("div", "fx-lamp-halo", lamp);
+    var art = mk("div", "fx-lamp-art", lamp); art.innerHTML = LAMP_SVG;
+    var text = mk("div", "fx-pause-text", el); text.textContent = "저장되었어요";
+    var st2 = { el: el, inBoard: h.inBoard, onResize: null };
+    st2.onResize = function () { placePause(st2); };
+    try { W.addEventListener("resize", st2.onResize); } catch (e) { /* ignore */ }
+    placePause(st2);
+    pauseSt = st2;
+    play("lamp");
+    anim(el, [{ opacity: 0 }, { opacity: 1 }], { duration: red ? 250 : 1000, easing: "ease-out", fill: "forwards" });
+    anim(lamp, [{ opacity: 0, transform: "translateY(10px) scale(0.85)" }, { opacity: 1, transform: "translateY(0) scale(1)" }],
+      { duration: red ? 200 : 800, delay: red ? 0 : 250, easing: "cubic-bezier(.2,.8,.3,1.1)", fill: "both" });
+    await anim(text, [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "translateY(0)" }],
+      { duration: red ? 200 : 600, delay: red ? 100 : 700, easing: "ease-out", fill: "both" });
+    await sleep(red ? 200 : 300);
+    // the words rest a while, then fade so the table stays calm (the lamp keeps glowing)
+    setTimeout(function () {
+      if (pauseSt !== st2) return;
+      anim(text, [{ opacity: 1 }, { opacity: 0 }], { duration: 900, fill: "forwards" });
+    }, 2600);
+  }
+
+  // ---------------------------------------------------------------- v2: supply counter pulse
+  async function supplyPulse(kind, opts) {
+    opts = opts || {};
+    var el = call(cfg.supplyEl, kind === "hotel" ? "hotel" : "house");
+    var r = rectOf(el);
+    if (!r) return;
+    var red = reduced() || hidden();
+    play("pulse");
+    var c = centre(r);
+    if (!red) ring(c, clamp(Math.max(r.width, r.height) * 1.5, 28, 70), kind === "hotel" ? "fx-ring-light" : "fx-ring-gold", 480);
+    var d = Number(opts.delta);
+    if (d) floatLabel({ x: c.x, y: c.y - r.height * 0.6 }, (d > 0 ? "+" : "−") + Math.abs(d), d > 0 ? "fx-pos fx-small" : "fx-neg fx-small");
+    await anim(el, red ? [{ opacity: 1 }, { opacity: 0.55 }, { opacity: 1 }] :
+      [{ scale: "1" }, { offset: 0.35, scale: "1.22" }, { offset: 0.7, scale: "0.96" }, { scale: "1" }],
+    { duration: red ? 300 : 460, easing: "ease-out" });
+  }
+
+  // ---------------------------------------------------------------- v2: auction gavel
+  var GAVEL_SVG = '<svg viewBox="0 0 64 64" aria-hidden="true">' +
+    '<path d="M30 31 55 56" stroke="#7a4a2a" stroke-width="6" stroke-linecap="round"/>' +
+    '<path d="M30 31 55 56" stroke="#a8693c" stroke-width="2.5" stroke-linecap="round" opacity=".7"/>' +
+    '<g transform="rotate(45 24 25)"><rect x="9" y="17" width="30" height="16" rx="4" fill="#8a5330"/>' +
+    '<rect x="9" y="17" width="5" height="16" rx="2" fill="#e3b448"/><rect x="34" y="17" width="5" height="16" rx="2" fill="#e3b448"/>' +
+    '<rect x="14" y="19" width="20" height="3" rx="1.5" fill="#b87a4c" opacity=".8"/></g></svg>';
+
+  async function auctionGavel(squareIndex, winnerColor, opts) {
+    opts = opts || {};
+    var r = sqRect(squareIndex);
+    var c = r ? centre(r) : boardCentre();
+    var cell = r ? Math.min(r.width, r.height) : 40;
+    var red = reduced() || hidden();
+    var L = layer(), vw = W.innerWidth || 360;
+    var color = winnerColor || "#b8892a";
+    var gs = clamp(cell * 1.9, 52, 84);
+    // keep the gavel on screen: it swings in from the right unless the square is at the right edge
+    var side = c.x > vw - gs * 1.2 ? -1 : 1;
+    var block = mk("div", "fx-gavel-block", L);
+    block.style.width = px(gs * 0.62); block.style.height = px(gs * 0.2);
+    block.style.left = px(c.x - gs * 0.31); block.style.top = px(c.y + cell * 0.08);
+    var gavel = mk("div", "fx-gavel", L);
+    gavel.style.width = gavel.style.height = px(gs);
+    // the head's centre sits near (24,25)/64 of the box; place it over the square centre on impact
+    gavel.style.left = px(c.x - gs * (side > 0 ? 0.37 : 0.63)); gavel.style.top = px(c.y - gs * 0.55);
+    gavel.style.transformOrigin = side > 0 ? "86% 88%" : "14% 88%";
+    gavel.innerHTML = GAVEL_SVG;
+    if (side < 0) gavel.firstChild && gavel.firstChild.setAttribute && gavel.firstChild.setAttribute("style", "transform:scaleX(-1)");
+    var st = mk("div", "fx-sold", L);
+    st.textContent = opts.text || "낙찰!";
+    st.style.left = px(clamp(c.x, 60, vw - 60)); st.style.top = px(c.y - cell * 0.15 - 28);
+    st.style.color = color; st.style.borderColor = color;
+    st.style.opacity = "0";
+    var up = (side > 0 ? 1 : -1) * 48;
+    try {
+      if (red) {
+        gavel.style.opacity = "0";
+        await anim(gavel, [{ opacity: 0 }, { opacity: 1 }], { duration: 150, fill: "forwards" });
+        play("gavel");
+        await anim(st, [{ opacity: 0, transform: "translate(-50%,-50%) rotate(-8deg)" }, { opacity: 1, transform: "translate(-50%,-50%) rotate(-8deg)" }],
+          { duration: 160, fill: "forwards" });
+        await sleep(700);
+      } else {
+        await anim(block, [{ opacity: 0, transform: "translateY(6px)" }, { opacity: 1, transform: "translateY(0)" }], { duration: 180, fill: "forwards" });
+        // raise, a small tap, raise higher, then the decisive strike
+        await anim(gavel, [
+          { opacity: 0, transform: "rotate(" + up + "deg)" },
+          { offset: 0.25, opacity: 1, transform: "rotate(" + up + "deg)" },
+          { offset: 0.42, opacity: 1, transform: "rotate(" + (up * 0.15) + "deg)", easing: "cubic-bezier(.2,.8,.3,1)" },
+          { offset: 0.62, opacity: 1, transform: "rotate(" + (up * 1.25) + "deg)", easing: "cubic-bezier(.6,0,.9,.4)" },
+          { opacity: 1, transform: "rotate(" + (-up * 0.06) + "deg)" },
+        ], { duration: 720, fill: "forwards" });
+        play("gavel");
+        vibrate(20);
+        ring(c, cell * 1.8, "fx-ring-gold", 420);
+        dust({ x: c.x, y: c.y + cell * 0.18 }, { n: 7, spread: cell * 0.7, size: cell * 0.22 });
+        anim(gavel, [
+          { transform: "rotate(" + (-up * 0.06) + "deg)" },
+          { offset: 0.4, transform: "rotate(" + (up * 0.22) + "deg)" },
+          { transform: "rotate(" + (up * 0.12) + "deg)" },
+        ], { duration: 320, easing: "ease-out", fill: "forwards" });
+        await anim(st, [
+          { opacity: 0, transform: "translate(-50%,-50%) rotate(-20deg) scale(2.3)" },
+          { offset: 0.7, opacity: 1, transform: "translate(-50%,-50%) rotate(-9deg) scale(0.92)" },
+          { opacity: 1, transform: "translate(-50%,-50%) rotate(-8deg) scale(1)" },
+        ], { duration: 280, easing: "cubic-bezier(.55,0,.8,.6)", fill: "forwards" });
+        play("stamp");
+        sparkle({ x: clamp(c.x, 60, vw - 60), y: c.y - cell * 0.15 - 28 }, { n: 7, spread: 40 });
+        await sleep(800);
+      }
+      await Promise.all([gavel, block, st].map(function (e) {
+        return anim(e, [{ opacity: 1 }, { opacity: 0 }], { duration: 260, fill: "forwards" });
+      }));
+    } finally { rm(gavel); rm(block); rm(st); }
+  }
+
+  // ---------------------------------------------------------------- v2: bot thinking dots
+  var thinkers = {};
+  function stopThinker(pid, fade) {
+    var t = thinkers[pid];
+    if (!t) return Promise.resolve();
+    delete thinkers[pid];
+    t.alive = false;
+    if (t.raf && W.cancelAnimationFrame) { try { W.cancelAnimationFrame(t.raf); } catch (e) { /* ignore */ } }
+    if (!fade) { rm(t.el); return Promise.resolve(); }
+    return anim(t.el, [{ opacity: Number(t.el.style.opacity) || 1 }, { opacity: 0 }], { duration: 180, fill: "forwards" })
+      .then(function () { rm(t.el); });
+  }
+  function thinkerVisible(tokEl, p) {
+    // a sheet or modal covering the token hides the bubble (checked a few times a second)
+    try {
+      if (typeof DOC.elementFromPoint !== "function") return true;
+      var hit = DOC.elementFromPoint(p.x, p.y);
+      if (!hit) return false;
+      if (hit === tokEl || (tokEl.contains && tokEl.contains(hit)) || (hit.contains && hit.contains(tokEl))) return true;
+      var b = cfg.boardEl;
+      return !!(b && (b === hit || (b.contains && b.contains(hit))));
+    } catch (e) { return true; }
+  }
+  async function thinking(playerId, on) {
+    if (on === false || on === 0) return stopThinker(playerId, true);
+    if (thinkers[playerId]) return;
+    var L = layer();
+    var el = mk("div", "fx-think" + (reduced() ? " fx-think-still" : ""), L);
+    for (var i = 0; i < 3; i++) { var d = mk("i", "", el); d.style.animationDelay = (i * 0.16) + "s"; }
+    el.style.opacity = "0";
+    var t = { el: el, alive: true, raf: 0, last: "", vis: true, checkAt: 0 };
+    thinkers[playerId] = t;
+    function place(now) {
+      if (!t.alive) return;
+      var tokEl = call(cfg.tokenEl, playerId), r = rectOf(tokEl);
+      var key = "";
+      if (r) {
+        var p = centre(r);
+        if (!now || now - t.checkAt > 300) { t.checkAt = now || 0; t.vis = thinkerVisible(tokEl, p); }
+        key = Math.round(p.x) + "," + Math.round(r.top) + "," + (t.vis ? 1 : 0);
+        if (key !== t.last) {
+          t.last = key;
+          el.style.transform = "translate(" + px(p.x) + "," + px(r.top - 4) + ")";
+          el.style.visibility = t.vis ? "visible" : "hidden";
+        }
+      } else if (t.last !== "none") { t.last = "none"; el.style.visibility = "hidden"; }
+      if (typeof W.requestAnimationFrame === "function") t.raf = W.requestAnimationFrame(place);
+    }
+    place(0);
+    await anim(el, [{ opacity: 0 }, { opacity: 1 }], { duration: reduced() ? 100 : 220, fill: "forwards" });
+    if (t.alive) el.style.opacity = "1";
+  }
+
+  // ---------------------------------------------------------------- v2: spotlight on a square
+  var focusPrev = null;
+  async function focus(squareIndex) {
+    var r = sqRect(squareIndex);
+    if (!r) return;
+    if (focusPrev) { try { focusPrev(); } catch (e) { /* ignore */ } focusPrev = null; }
+    var red = reduced() || hidden();
+    var br = boardRect(), c = centre(r), L = layer();
+    var cell = Math.max(r.width, r.height);
+    var rad = clamp(cell * 0.95, 22, 70);
+    var spot = mk("div", "fx-focus", L);
+    spot.style.left = px(br.left); spot.style.top = px(br.top);
+    spot.style.width = px(br.width); spot.style.height = px(br.height);
+    var lx = c.x - br.left, ly = c.y - br.top;
+    spot.style.background = "radial-gradient(circle at " + px(lx) + " " + px(ly) + ", rgba(255,246,214,.16) 0, rgba(255,246,214,0) " +
+      px(rad) + ", rgba(10,12,30,.52) " + px(rad * 1.9) + ", rgba(10,12,30,.6) 100%)";
+    spot.style.opacity = "0";
+    var arrow = mk("div", "fx-focus-arrow", L);
+    var aw = clamp(cell * 0.6, 14, 26);
+    arrow.style.width = px(aw); arrow.style.height = px(aw * 0.7);
+    arrow.style.left = px(c.x - aw / 2);
+    arrow.style.top = px(c.y - r.height / 2 - aw * 0.95);
+    arrow.style.opacity = "0";
+    var stop = false, stopNow;
+    var stopP = new Promise(function (res) { stopNow = res; });
+    var mine = function () { stop = true; stopNow(); };
+    focusPrev = mine;
+    play("focus");
+    try {
+      anim(spot, [{ opacity: 0 }, { opacity: 1 }], { duration: red ? 150 : 350, easing: "ease-out", fill: "forwards" });
+      if (red) {
+        arrow.style.opacity = "1";
+        await Promise.race([sleep(1100), stopP]);
+      } else {
+        ring(c, rad * 2, "fx-ring-light", 700);
+        await Promise.race([stopP, tween(1300, function (t) {
+          if (stop) return;
+          var bob = Math.abs(Math.sin(t * Math.PI * 3)) * aw * 0.35;
+          arrow.style.opacity = String(clamp(t / 0.12, 0, 1));
+          arrow.style.transform = "translateY(" + px(-bob) + ")";
+        })]);
+        if (!stop) ring(c, rad * 1.6, "fx-ring-light", 600);
+        if (!stop) await sleep(250);
+      }
+      await Promise.all([
+        anim(spot, [{ opacity: 1 }, { opacity: 0 }], { duration: red ? 150 : 400, fill: "forwards" }),
+        anim(arrow, [{ opacity: Number(arrow.style.opacity) || 1 }, { opacity: 0 }], { duration: red ? 150 : 300, fill: "forwards" }),
+      ]);
+    } finally {
+      rm(spot); rm(arrow);
+      if (focusPrev === mine) focusPrev = null;
+    }
+  }
+
   // ---------------------------------------------------------------- public API
   function init(o) {
     o = o || {};
-    ["root", "boardEl", "squareRect", "tokenEl", "cashEl", "potEl"].forEach(function (k) { if (k in o) cfg[k] = o[k]; });
+    ["root", "boardEl", "squareRect", "tokenEl", "cashEl", "potEl", "supplyEl"].forEach(function (k) { if (k in o) cfg[k] = o[k]; });
     if (o.assetBase) ASSET_BASE = String(o.assetBase).replace(/\/?$/, "/");
     layer();
     return Promise.resolve();
@@ -1272,6 +1734,9 @@
   function clear() {
     clearDice();
     if (cardOpen) { try { cardOpen(); } catch (e) { /* ignore */ } }
+    Object.keys(thinkers).forEach(function (pid) { stopThinker(pid, false); });
+    if (focusPrev) { try { focusPrev(); } catch (e) { /* ignore */ } focusPrev = null; }
+    if (pauseSt) { try { W.removeEventListener("resize", pauseSt.onResize); } catch (e) { /* ignore */ } rm(pauseSt.el); pauseSt = null; }
     if (layerEl) { try { layerEl.innerHTML = ""; } catch (e) { /* ignore */ } }
     return Promise.resolve();
   }
@@ -1287,6 +1752,14 @@
     banner: safe(banner, 3000),
     confetti: safe(confetti, 5000),
     shake: safe(shake, 1500),
+    // v2
+    grace: safe(grace, 5000),
+    pause: safe(pause, 3000),
+    supplyPulse: safe(supplyPulse, 1500),
+    auctionGavel: safe(auctionGavel, 3500),
+    thinking: safe(thinking, 1000),
+    focus: safe(focus, 3000),
+    isPaused: function () { return !!pauseSt; },
     sound: sound,
     setSound: setSound,
     isSoundOn: function () { return !!S.on; },

@@ -15,14 +15,14 @@
   h1 { font: 700 20px/1.2 "Gowun Batang", serif; color: var(--gold); margin: 4px 0 10px; text-align: center; }
   #board {
     position: relative; width: min(96vw, 540px); aspect-ratio: 1; margin: 0 auto;
-    display: grid; grid-template-columns: 1.4fr repeat(8, 1fr) 1.4fr; grid-template-rows: 1.4fr repeat(8, 1fr) 1.4fr;
+    display: grid; /* columns/rows set from BOARD.SQUARES.length */
     gap: 2px; padding: 4px; border-radius: 10px;
     background: #2a3260; box-shadow: 0 10px 30px rgba(0,0,0,.5);
   }
-  .sq { background: var(--parch); color: var(--ink); border-radius: 3px; font-size: 9px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 2px; overflow: hidden; position: relative; }
+  .sq { background: var(--parch); color: var(--ink); border-radius: 3px; font-size: 7px; line-height: 1.1; text-align: center; word-break: keep-all; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 2px; overflow: hidden; position: relative; }
   .sq .bar { position: absolute; left: 0; right: 0; top: 0; height: 18%; }
-  .sq.corner { background: #e9d9b0; font-weight: 800; font-size: 10px; align-items: center; }
-  .centre { grid-column: 2 / 10; grid-row: 2 / 10; border-radius: 6px; display: flex; align-items: center; justify-content: center;
+  .sq.corner { background: #e9d9b0; font-weight: 800; font-size: 9px; align-items: center; }
+  .centre { border-radius: 6px; display: flex; align-items: center; justify-content: center;
     background: radial-gradient(circle at 50% 45%, #f6ecd4, #e2cf9f); color: #7a6136; font: 700 18px "Gowun Batang", serif; }
   .tok { position: absolute; width: 26px; height: 26px; border-radius: 50%; transform: translate(-50%, -50%);
     border: 3px solid #fff; box-shadow: 0 2px 4px rgba(0,0,0,.45); display: flex; align-items: center; justify-content: center;
@@ -36,6 +36,9 @@
   button { font: 600 13px "Noto Sans KR", sans-serif; padding: 9px 6px; border-radius: 10px; border: 1px solid #4b57a0; background: #26306a; color: var(--parch); cursor: pointer; }
   button:active { transform: scale(.97); }
   button.on { background: var(--gold); color: var(--ink); border-color: var(--gold); }
+  .supply { display: flex; gap: 10px; justify-content: center; margin: 2px 0 6px; font-size: 12px; color: #cfd3ee; }
+  .supply span { background: #1f2750; border: 1px solid #3b4683; border-radius: 8px; padding: 3px 9px; display: inline-block; }
+  .supply b { color: var(--gold); }
   #log { font-size: 12px; color: #aab; text-align: center; min-height: 1.4em; margin-top: 6px; }
 </style>
 </head>
@@ -44,6 +47,7 @@
   <h1>약속의 땅 · FX 데모</h1>
   <div id="board"></div>
   <div class="players" id="players"></div>
+  <div class="supply"><span id="supHouse">남은 기도처 <b>32</b></span><span id="supHotel">남은 성전 <b>12</b></span></div>
   <div id="log">버튼을 눌러 효과를 확인하세요.</div>
   <div class="btns">
     <h2>주사위 · 이동</h2>
@@ -67,6 +71,15 @@
     <button data-a="build1">기도처 1</button>
     <button data-a="build3">기도처 3</button>
     <button data-a="build5">성전</button>
+    <h2>v2 효과</h2>
+    <button data-a="grace2">은혜의 탕감</button>
+    <button data-a="pause">저장(일시정지)</button>
+    <button data-a="resume">재개</button>
+    <button data-a="supHouse">기도처 재고 −1</button>
+    <button data-a="supHotel">성전 재고 −1</button>
+    <button data-a="gavel">낙찰!</button>
+    <button data-a="think">AI 생각 중 켜기/끄기</button>
+    <button data-a="focus">내가 선 칸 보기</button>
     <h2>연출</h2>
     <button data-a="bTurn">배너: 차례</button>
     <button data-a="bGood">배너: 좋은 일</button>
@@ -88,29 +101,43 @@
   "use strict";
   var board = document.getElementById("board");
   var cells = [];
-  var GROUP_COLORS = ["#9a6b4f", "#6fb7d6", "#d66fa5", "#e8913a", "#d94b4b", "#f2c94c", "#4caf7a", "#5468c9"];
-  var CORNERS = { 0: "새벽 기도", 9: "광야", 18: "안식일", 27: "고래 뱃속" };
+  var BD = window.BOARD || {};
+  var SQ = Array.isArray(BD.SQUARES) && BD.SQUARES.length >= 8 ? BD.SQUARES : (function () {
+    // fallback board when board-data.js is missing: 40 squares, 4 corners
+    var a = []; for (var k = 0; k < 40; k++) a.push(k % 10 === 0 ? { type: ["start", "wilderness", "sabbath", "whale"][k / 10], name: ["새벽 기도", "광야", "안식일", "고래 뱃속"][k / 10] } : { type: "property", name: String(k) });
+    return a;
+  })();
+  var N = SQ.length, SIDE = N / 4;
+  var WILD = typeof BD.WILDERNESS === "number" ? BD.WILDERNESS : SIDE;
+  var GROUPS = BD.GROUPS || {};
+  var CORNER_TYPES = { start: 1, wilderness: 1, sabbath: 1, whale: 1 };
+  board.style.gridTemplateColumns = "1.4fr repeat(" + (SIDE - 1) + ", 1fr) 1.4fr";
+  board.style.gridTemplateRows = "1.4fr repeat(" + (SIDE - 1) + ", 1fr) 1.4fr";
+  // index 0 = bottom-right corner, then right→left along the bottom, up the left, along the top, down the right
   function gridPos(i) {
-    if (i === 0) return [10, 10];
-    if (i <= 8) return [10, 10 - i];
-    if (i === 9) return [10, 1];
-    if (i <= 17) return [10 - (i - 9), 1];
-    if (i === 18) return [1, 1];
-    if (i <= 26) return [1, i - 17];
-    if (i === 27) return [1, 10];
-    return [i - 26, 10];
+    var E = SIDE + 1;
+    if (i === 0) return [E, E];
+    if (i < SIDE) return [E, E - i];
+    if (i === SIDE) return [E, 1];
+    if (i < 2 * SIDE) return [E - (i - SIDE), 1];
+    if (i === 2 * SIDE) return [1, 1];
+    if (i < 3 * SIDE) return [1, 1 + (i - 2 * SIDE)];
+    if (i === 3 * SIDE) return [1, E];
+    return [1 + (i - 3 * SIDE), E];
   }
-  var SQ = (window.BOARD && window.BOARD.SQUARES) || [];
-  for (var i = 0; i < 36; i++) {
+  for (var i = 0; i < N; i++) {
     var c = document.createElement("div");
-    var g = gridPos(i);
-    c.className = "sq" + (CORNERS[i] ? " corner" : "");
+    var g = gridPos(i), sq = SQ[i] || {};
+    var corner = !!CORNER_TYPES[sq.type];
+    c.className = "sq" + (corner ? " corner" : "");
     c.style.gridRow = g[0]; c.style.gridColumn = g[1];
-    c.textContent = (SQ[i] && SQ[i].name) || CORNERS[i] || String(i);
-    if (!CORNERS[i]) { var bar = document.createElement("div"); bar.className = "bar"; bar.style.background = GROUP_COLORS[Math.floor(i / 4.5) % 8]; c.appendChild(bar); }
+    c.textContent = sq.name || String(i);
+    var col = sq.group && GROUPS[sq.group] && GROUPS[sq.group].color;
+    if (col) { var bar = document.createElement("div"); bar.className = "bar"; bar.style.background = col; c.appendChild(bar); }
     board.appendChild(c); cells.push(c);
   }
-  var centre = document.createElement("div"); centre.className = "centre"; centre.textContent = "약속의 땅"; board.appendChild(centre);
+  var centre = document.createElement("div"); centre.className = "centre";
+  centre.style.gridColumn = "2 / " + (SIDE + 1); centre.style.gridRow = "2 / " + (SIDE + 1); centre.textContent = "약속의 땅"; board.appendChild(centre);
 
   var players = [
     { id: "p1", name: "나", color: "#e3b448", emoji: "🕊️", pos: 0, cash: 1600 },
@@ -143,11 +170,19 @@
   FX.init({
     root: document.querySelector("main"),
     boardEl: board,
-    squareRect: function (i) { return cells[((i % 36) + 36) % 36].getBoundingClientRect(); },
+    squareRect: function (i) { return cells[((i % N) + N) % N].getBoundingClientRect(); },
     tokenEl: function (id) { return tokens[id] || null; },
     cashEl: function (id) { var c = cashEls[id]; return c ? c.querySelector("[data-cash]") : null; },
     potEl: function () { return centre; },
+    supplyEl: function (kind) { return document.querySelector(kind === "hotel" ? "#supHotel b" : "#supHouse b"); },
   });
+  var supply = { house: (BD.BUILDING_SUPPLY && BD.BUILDING_SUPPLY.house) || 32, hotel: (BD.BUILDING_SUPPLY && BD.BUILDING_SUPPLY.hotel) || 12 };
+  function showSupply() {
+    document.querySelector("#supHouse b").textContent = supply.house;
+    document.querySelector("#supHotel b").textContent = supply.hotel;
+  }
+  showSupply();
+  var thinkingOn = false;
 
   var DECKS = (window.BOARD && window.BOARD.DECKS) || {
     grace: { cards: [{ id: "g1", title: "오병이어", text: "작은 도시락이 오천 명을 먹였어요! 은행에서 100달란트를 받아요.", ref: "요 6:11", effect: { type: "money", amount: 100 } }] },
@@ -156,7 +191,7 @@
   function pick(a) { return a[Math.floor(Math.random() * a.length)]; }
   function log(s) { document.getElementById("log").textContent = s; }
   function me() { return players[0]; }
-  function path(from, steps) { var out = []; for (var k = 1; k <= Math.abs(steps); k++) out.push((((from + (steps > 0 ? k : -k)) % 36) + 36) % 36); return out; }
+  function path(from, steps) { var out = []; for (var k = 1; k <= Math.abs(steps); k++) out.push((((from + (steps > 0 ? k : -k)) % N) + N) % N); return out; }
   async function hop(p, steps, kind) {
     var pth = path(p.pos, steps);
     await FX.hopToken(p.id, pth, { kind: kind || (steps < 0 ? "back" : "walk") });
@@ -179,7 +214,7 @@
       var p = me(), d1 = 1 + Math.floor(Math.random() * 6), d2 = 1 + Math.floor(Math.random() * 6);
       await FX.banner(p.name + "의 차례", { tone: "turn" });
       await FX.rollDice(d1, d2, { byMe: true });
-      var passGo = p.pos + d1 + d2 >= 36;
+      var passGo = p.pos + d1 + d2 >= N;
       await hop(p, d1 + d2);
       if (passGo) await pay(null, p, 200);
       await FX.stamp(p.pos, p.color);
@@ -191,8 +226,16 @@
     hop3: function () { return hop(me(), 3); },
     hop12: function () { return hop(me(), 12); },
     back: function () { return hop(me(), -3, "back"); },
-    jump: function () { return teleport(me(), (me().pos + 15) % 36, "jump"); },
-    wild: async function () { await FX.banner("고래 뱃속에서 광야로…", { tone: "bad" }); await teleport(me(), 9, "jump"); },
+    jump: function () { return teleport(me(), (me().pos + 15) % N, "jump"); },
+    wild: async function () { await FX.banner("고래 뱃속에서 광야로…", { tone: "bad" }); await teleport(me(), WILD, "jump"); },
+    grace2: async function () { var p = me(), owed = 380; await FX.banner("은혜의 탕감", { tone: "good" }); await FX.grace(p.id); await pay(p, players[1], Math.min(owed, p.cash)); },
+    pause: function () { return FX.pause(true); },
+    resume: function () { return FX.pause(false); },
+    supHouse: function () { supply.house = Math.max(0, supply.house - 1); showSupply(); return FX.supplyPulse("house", { delta: -1 }); },
+    supHotel: function () { supply.hotel = Math.max(0, supply.hotel - 1); showSupply(); return FX.supplyPulse("hotel", { delta: -1 }); },
+    gavel: function () { return FX.auctionGavel(me().pos === 0 ? 1 : me().pos, players[1].color); },
+    think: function () { thinkingOn = !thinkingOn; return FX.thinking(players[1].id, thinkingOn); },
+    focus: function () { return FX.focus(me().pos); },
     grace: function () { return FX.cardFlip("grace", pick(DECKS.grace.cards)); },
     word: function () { return FX.cardFlip("word", pick(DECKS.word.cards)); },
     bankTo: function () { return pay(null, me(), 200); },
@@ -218,7 +261,7 @@
       syncButtons();
     },
     all: async function () {
-      var list = ["turn", "double", "grace", "word", "rent", "build3", "build5", "wild", "bGood", "confetti"];
+      var list = ["turn", "double", "grace", "word", "rent", "build3", "build5", "supHouse", "gavel", "focus", "grace2", "pause", "resume", "wild", "bGood", "confetti"];
       for (var k = 0; k < list.length; k++) { log("재생 중: " + list[k]); await actions[list[k]](); }
       log("끝!");
     },
@@ -234,7 +277,7 @@
   document.querySelector(".btns").addEventListener("click", async function (e) {
     var b = e.target.closest("button"); if (!b) return;
     var a = b.dataset.a;
-    if (a === "sound" || a === "motion") { actions[a](); return; }
+    if (a === "sound" || a === "motion" || a === "think") { actions[a](); return; }
     if (busy) return;
     busy = true; b.classList.add("on");
     var t0 = performance.now();

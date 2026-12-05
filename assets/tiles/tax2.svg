@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="건축 헌금">
+<title>건축 헌금</title>
+<defs>
+  <linearGradient id="tile-tax2-stone" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#fffaf0"/><stop offset=".45" stop-color="#f4ead5"/><stop offset="1" stop-color="#cdb98c"/>
+  </linearGradient>
+  <linearGradient id="tile-tax2-stone2" x1="0" y1="0" x2="1" y2="1">
+    <stop offset="0" stop-color="#efe2c2"/><stop offset="1" stop-color="#bfa877"/>
+  </linearGradient>
+  <linearGradient id="tile-tax2-wood" x1="0" y1="0" x2="1" y2="0">
+    <stop offset="0" stop-color="#d29a62"/><stop offset=".5" stop-color="#a26c3e"/><stop offset="1" stop-color="#6e4526"/>
+  </linearGradient>
+  <linearGradient id="tile-tax2-plank" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#d9a46c"/><stop offset="1" stop-color="#8a5a34"/>
+  </linearGradient>
+  <radialGradient id="tile-tax2-coin" cx=".36" cy=".32" r=".75">
+    <stop offset="0" stop-color="#fff3c4"/><stop offset=".3" stop-color="#f4d27a"/><stop offset=".65" stop-color="#e3b448"/><stop offset="1" stop-color="#b07d22"/>
+  </radialGradient>
+  <radialGradient id="tile-tax2-glow" cx=".5" cy=".5" r=".5">
+    <stop offset="0" stop-color="#fff2c2" stop-opacity=".9"/><stop offset=".5" stop-color="#ffe59a" stop-opacity=".4"/><stop offset="1" stop-color="#ffe59a" stop-opacity="0"/>
+  </radialGradient>
+  <radialGradient id="tile-tax2-shadow" cx=".5" cy=".5" r=".5">
+    <stop offset="0" stop-color="#000" stop-opacity=".32"/><stop offset="1" stop-color="#000" stop-opacity="0"/>
+  </radialGradient>
+</defs>
+<ellipse cx="32" cy="57.5" rx="27" ry="5" fill="url(#tile-tax2-shadow)"/>
+<!-- scaffold poles (behind) -->
+<g stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round">
+  <rect x="46" y="18" width="3.4" height="39" rx="1" fill="url(#tile-tax2-wood)"/>
+  <rect x="55" y="22" width="3.4" height="35" rx="1" fill="url(#tile-tax2-wood)"/>
+</g>
+<path d="M47.7 50 L56.7 27" stroke="#2b2340" stroke-width="3.6" stroke-linecap="round"/>
+<path d="M47.7 50 L56.7 27" stroke="#b07a4a" stroke-width="1.6" stroke-linecap="round"/>
+<!-- wall: full rows below, broken top -->
+<g stroke="#2b2340" stroke-width="1.5" stroke-linejoin="round">
+  <path d="M6 57 V36 H14 V30 H26 V36 H34 V42 H44 V57 Z" fill="url(#tile-tax2-stone)"/>
+</g>
+<g fill="none" stroke="#8a7550" stroke-width="1.1" stroke-linecap="round">
+  <path d="M6.8 42 H43.2 M6.8 49.5 H43.2"/>
+  <path d="M14 36 V42 M24 36 V42 M33.5 42 V49.5 M19 42 V49.5 M10 49.5 V56.3 M27 49.5 V56.3 M38.5 49.5 V56.3 M20 30.8 V36 M14.8 36 H25.2"/>
+</g>
+<path d="M7.6 55 V37.4 H14.6 V31.4" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>
+<!-- loose block being added -->
+<rect x="27.5" y="31" width="9" height="6" rx=".8" fill="url(#tile-tax2-stone2)" stroke="#2b2340" stroke-width="1.4" transform="rotate(-8 32 34)"/>
+<!-- scaffold plank across poles -->
+<path d="M40 42.2 H60.5 V45.4 H40 Z" fill="url(#tile-tax2-plank)" stroke="#2b2340" stroke-width="1.4" stroke-linejoin="round"/>
+<path d="M41 43.2 H59.5" stroke="#f0c48e" stroke-width=".9" stroke-linecap="round" opacity=".8"/>
+<!-- coin with glow -->
+<circle cx="24" cy="15" r="14" fill="url(#tile-tax2-glow)"/>
+<g transform="rotate(-10 24 15)">
+  <ellipse cx="24" cy="15" rx="9" ry="9" fill="url(#tile-tax2-coin)" stroke="#2b2340" stroke-width="1.6"/>
+  <ellipse cx="24" cy="15" rx="6.2" ry="6.2" fill="none" stroke="#b07d22" stroke-width="1"/>
+  <path d="M24 11.2 V18.8 M21.3 13.8 H26.7" stroke="#6e4c12" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M17.6 12.4 A7 7 0 0 1 21 8.6" fill="none" stroke="#fff" stroke-width="1.1" stroke-linecap="round" opacity=".85"/>
+</g>
+<g fill="#f4ead5" stroke="#e3b448" stroke-width=".6">
+  <path d="M39 9 l.9 2.2 2.2 .9 -2.2 .9 -.9 2.2 -.9 -2.2 -2.2 -.9 2.2 -.9 z"/>
+  <path d="M9 22 l.7 1.7 1.7 .7 -1.7 .7 -.7 1.7 -.7 -1.7 -1.7 -.7 1.7 -.7 z"/>
+</g>
+</svg>

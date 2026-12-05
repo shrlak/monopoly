@@ -7,7 +7,7 @@
   const sq = (i) => ({ square: i });
   const api = {
     create: (name, tokenKey) => N.create(name, tokenKey),
-    join: (code, name, tokenKey) => N.join(code, name, tokenKey),
+    join: (code, name, tokenKey, pin) => N.join(code, name, tokenKey, pin),
     ready: (b) => N.act("ready", { ready: !!b }),
     pickToken: (k) => N.act("pickToken", { tokenKey: k }),
     settings: (s) => N.act("settings", { settings: s }),
@@ -38,7 +38,16 @@
     leave: () => (N.view && N.view.phase === "lobby" ? N.act("leave") : (N.leave(), Promise.resolve({ ok: true }))),
     home: () => { N.leave(); return Promise.resolve({ ok: true }); },
     lastSession: () => N.lastSession(),
-    resume: () => N.resume(),
+    // in a room: the host resumes a paused game; on the home screen: go back to the last room
+    resume: () => (N.session ? N.act("resume") : N.resume()),
+    resumeLast: () => N.resume(),
+    pause: () => N.act("pause"),
+    addBot: () => N.act("addBot"),
+    setAuto: (on, targetId) => N.act("setAuto", targetId ? { on: !!on, targetId } : { on: !!on }),
+    mortgageFee: (i, lift) => N.act("mortgageFee", { square: i, lift: !!lift }),
+    forgive: () => N.act("forgive"),
+    savedGames: () => N.savedGames(),
+    resumeGame: (code) => N.resumeGame(code),
   };
   for (const k of Object.keys(api)) {
     const f = api[k];
@@ -49,6 +58,7 @@
     };
   }
   api.serverTime = () => N.serverTime();
+  api.refreshFast = () => N.refreshFast(); // quiet: no toasts for background polls
   api.lang = () => "ko";
   UIimpl.init(root, api, window.THEME, window.GUIDE || null);
   N.onView((view, msg) => {

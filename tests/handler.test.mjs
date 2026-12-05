@@ -2,8 +2,14 @@
 // (global fetch is replaced). Run: node --test tests/handler.test.mjs
 import { test, describe, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { makeHandler } from "../server/handler.js";
 import { mulberry32 } from "./bots.mjs";
+
+// v2 features the integrator adds to handler.js; their tests are marked todo until the source mentions them
+const HANDLER_SRC = readFileSync(new URL("../server/handler.js", import.meta.url), "utf8");
+const HAS_PIN = /\bpin\b/.test(HANDLER_SRC);
+const HAS_KEEP = /\bkeep\b/.test(HANDLER_SRC);
 
 const URL_BASE = "https://fake.supabase.test";
 const KEY = "service-key-123";
@@ -26,7 +32,7 @@ function makeFakeDb({ seed = 1, maxDelay = 0 } = {}) {
     const f = [];
     for (const [k, v] of u.searchParams) {
       if (k === "select") continue;
-      const m = /^(eq|lt)\.(.*)$/.exec(v);
+      const m = /^(eq|neq|lt|gt|is|not\.is)\.(.*)$/.exec(v);
       if (!m) throw new Error("unsupported filter " + k + "=" + v);
       f.push([k, m[1], m[2]]);
     }
@@ -36,7 +42,12 @@ function makeFakeDb({ seed = 1, maxDelay = 0 } = {}) {
     f.every(([k, op, val]) => {
       const have = k === "code" ? code : row[k];
       if (op === "eq") return String(have) === val;
+      if (op === "neq") return String(have) !== val;
       if (op === "lt") return String(have) < val;
+      if (op === "gt") return String(have) > val;
+      const isv = (x) => (val === "null" ? x == null : val === "true" ? x === true : val === "false" ? x === false : false);
+      if (op === "is") return isv(have);
+      if (op === "not.is") return !isv(have);
       return false;
     });
   const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -45,7 +56,7 @@ function makeFakeDb({ seed = 1, maxDelay = 0 } = {}) {
     const u = new URL(url);
     const method = (opts.method || "GET").toUpperCase();
     const headers = opts.headers || {};
-    db.calls.push({ method, path: u.pathname, search: u.search });
+    db.calls.push({ method, path: u.pathname, search: u.search, body: typeof opts.body === "string" ? opts.body : null });
     if (headers.apikey !== KEY || headers.Authorization !== `Bearer ${KEY}`) db.badAuth++;
     await delay();
     if (opts.signal?.aborted) throw Object.assign(new Error("aborted"), { name: "AbortError" });
@@ -72,7 +83,7 @@ function makeFakeDb({ seed = 1, maxDelay = 0 } = {}) {
       if (db.forceInsertConflicts > 0) { db.forceInsertConflicts--; return json({ code: "23505" }, 409); }
       if (db.rows.has(b.code)) return json({ code: "23505", message: "duplicate key" }, 409);
       assert.equal(typeof b.v, "number");
-      db.rows.set(b.code, { state: JSON.stringify(b.state), v: b.v, updated_at: new Date().toISOString() });
+      db.rows.set(b.code, { state: JSON.stringify(b.state), v: b.v, updated_at: new Date().toISOString(), keep: b.keep ?? false });
       return new Response(null, { status: 201 });
     }
     if (method === "PATCH") {
@@ -83,6 +94,7 @@ function makeFakeDb({ seed = 1, maxDelay = 0 } = {}) {
         row.state = JSON.stringify(b.state);
         row.v = b.v;
         row.updated_at = b.updated_at ?? new Date().toISOString();
+        if ("keep" in b) row.keep = b.keep;
         hit.push({ code });
       }
       if (db.hangNextPatch && hit.length) {
@@ -384,5 +396,108 @@ describe("handler: concurrency (optimistic lock on v)", () => {
     const r = await actAs(code, ps[1], "ready", { ready: true });
     assert.equal(r.ok, true, r.error);
     assert.equal(db.rows.get(code).v, v + 1, "applied exactly once");
+  });
+});
+
+// ---------- v2: PIN rejoin over HTTP, keep flag for endless / saved games ----------
+async function startedGame(n, settings = {}) {
+  const { code, ps } = await lobby(n);
+  if (Object.keys(settings).length) assert.equal((await actAs(code, ps[0], "settings", { settings })).ok, true);
+  for (const p of ps.slice(1)) assert.equal((await actAs(code, p, "ready", { ready: true })).ok, true);
+  const st = await actAs(code, ps[0], "start");
+  assert.equal(st.ok, true, st.error);
+  return { code, ps };
+}
+// the player whose turn it is rolls (turn order is shuffled at start)
+async function rollNow(g) {
+  const v = (await actAs(g.code, g.ps[0], "state")).view;
+  const p = g.ps.find((x) => x.playerId === v.turn.playerId);
+  const r = await actAs(g.code, p, "roll");
+  assert.equal(r.ok, true, r.error);
+  return r;
+}
+const lastPatchBody = () => {
+  const c = db.calls.filter((x) => x.method === "PATCH").at(-1);
+  return c && c.body ? JSON.parse(c.body) : null;
+};
+
+describe("handler: v2 PIN rejoin", () => {
+  test("join with name + PIN (no token) takes over the seat; the old device is kicked", { todo: HAS_PIN ? false : "handler.js does not pass body.pin to joinPlayer yet" }, async () => {
+    setup();
+    const { code, ps } = await startedGame(3);
+    const me = await actAs(code, ps[1], "state");
+    const pin = me.view.myPin;
+    assert.match(pin, /^\d{4}$/);
+    const j = await call({ action: "join", code, name: "순례자1", pin, tokenKey: "new-phone" });
+    assert.equal(j.ok, true, j.error);
+    assert.equal(j.playerId, ps[1].playerId);
+    assert.notEqual(j.token, ps[1].token);
+    const old = await actAs(code, ps[1], "state");
+    assert.equal(old.kicked, true, "old token no longer works");
+    const now = await call({ action: "state", code, playerId: j.playerId, token: j.token });
+    assert.equal(now.ok, true, now.error);
+    assert.ok(now.view.events.some((e) => e.type === "rejoin" && e.playerId === j.playerId));
+  });
+
+  test("wrong PINs are saved even though join fails: 5 wrong → the right PIN is locked out too", { todo: HAS_PIN ? false : "handler.js does not pass body.pin to joinPlayer yet" }, async () => {
+    setup();
+    const { code, ps } = await startedGame(2);
+    const pin = (await actAs(code, ps[1], "state")).view.myPin;
+    const wrong = String((Number(pin) + 1) % 10000).padStart(4, "0");
+    for (let k = 0; k < 5; k++) {
+      const r = await call({ action: "join", code, name: "순례자1", pin: wrong });
+      assert.equal(r.ok, false);
+      assert.match(r.error, /PIN/);
+    }
+    const right = await call({ action: "join", code, name: "순례자1", pin });
+    assert.equal(right.ok, false, "locked after 5 wrong PINs (join errors with changed:true must still be saved)");
+    assert.match(right.error, /분 뒤/);
+  });
+});
+
+describe("handler: v2 keep flag (endless or saved games survive the 3-day cleanup)", () => {
+  const todo = HAS_KEEP ? false : "handler.js does not send keep yet";
+  test("PATCH body has keep:true in endless mode, keep falsy in a normal classic game", { todo }, async () => {
+    setup();
+    const a = await startedGame(2, { mode: "endless" });
+    await rollNow(a);
+    assert.equal(lastPatchBody().keep, true, "endless → keep");
+    assert.equal(db.rows.get(a.code).keep, true);
+    const b = await startedGame(2);
+    await rollNow(b);
+    assert.ok(!lastPatchBody().keep, "classic, not paused → no keep");
+  });
+
+  test("pausing a classic game sets keep:true; resuming clears it", { todo }, async () => {
+    setup();
+    const { code, ps } = await startedGame(2);
+    assert.equal((await actAs(code, ps[0], "pause")).ok, true);
+    assert.equal(lastPatchBody().keep, true, "paused → keep");
+    assert.equal(db.rows.get(code).keep, true);
+    assert.equal((await actAs(code, ps[0], "resume")).ok, true);
+    assert.ok(!lastPatchBody().keep, "resumed classic → keep off");
+  });
+
+  test("cleanup removes stale normal rooms only; kept rooms stay (until a much longer limit)", { todo }, async () => {
+    setup();
+    const day = 864e5;
+    const old = (d) => new Date(Date.now() - d * day).toISOString();
+    const put = (code, keep, ageDays) => db.rows.set(code, { state: JSON.stringify({ v: 1, players: [] }), v: 1, updated_at: old(ageDays), keep });
+    put("OLD001", false, 4);
+    put("NEW001", false, 1);
+    put("KEEP01", true, 20);
+    put("KEEP02", true, 4);
+    const realRandom = Math.random;
+    Math.random = () => 0.01; // force the occasional cleanup on create
+    try {
+      const h = await call({ action: "create", name: "베드로" });
+      assert.equal(h.ok, true, h.error);
+    } finally {
+      Math.random = realRandom;
+    }
+    await sleep(5);
+    assert.ok(!db.rows.has("OLD001"), "3+ days without keep → removed");
+    assert.ok(db.rows.has("NEW001"));
+    assert.ok(db.rows.has("KEEP01") && db.rows.has("KEEP02"), "kept rooms survive the 3-day cleanup");
   });
 });

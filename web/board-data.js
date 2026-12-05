@@ -4,6 +4,10 @@ window.BOARD = {
   "house": "기도처",
   "hotel": "성전"
  },
+ "BUILDING_SUPPLY": {
+  "house": 32,
+  "hotel": 12
+ },
  "CURRENCY": {
   "name": "달란트",
   "short": "T"
@@ -68,7 +72,7 @@ window.BOARD = {
      "ref": "눅 24:13",
      "effect": {
       "type": "moveTo",
-      "to": 14
+      "to": 15
      }
     },
     {
@@ -133,12 +137,13 @@ window.BOARD = {
     },
     {
      "id": "g13",
-     "title": "가장 가까운 우물",
-     "text": "가장 가까운 우물이나 못으로 가요. 주인이 있으면 사용료를 내요.",
+     "title": "생수의 근원",
+     "text": "가장 가까운 우물이나 못으로 가요. 주인이 있으면 주사위를 다시 굴려 나온 수의 10배를 내요.",
      "ref": "요 4:14",
      "effect": {
       "type": "nearest",
-      "kind": "utility"
+      "kind": "utility",
+      "diceTimes": 10
      }
     },
     {
@@ -149,6 +154,27 @@ window.BOARD = {
      "effect": {
       "type": "money",
       "amount": 80
+     }
+    },
+    {
+     "id": "g15",
+     "title": "빌립과 에디오피아 내시",
+     "text": "가장 가까운 길로 가요. 주인이 있으면 통행료를 두 배로 내요.",
+     "ref": "행 8:26",
+     "effect": {
+      "type": "nearest",
+      "kind": "road",
+      "rentTimes": 2
+     }
+    },
+    {
+     "id": "g16",
+     "title": "의사 누가",
+     "text": "진료비 50달란트를 내요.",
+     "ref": "골 4:14",
+     "effect": {
+      "type": "money",
+      "amount": -50
      }
     }
    ]
@@ -183,7 +209,7 @@ window.BOARD = {
      "ref": "계 21:2",
      "effect": {
       "type": "moveTo",
-      "to": 35
+      "to": 39
      }
     },
     {
@@ -193,7 +219,7 @@ window.BOARD = {
      "ref": "행 28:16",
      "effect": {
       "type": "moveTo",
-      "to": 31
+      "to": 34
      }
     },
     {
@@ -203,17 +229,18 @@ window.BOARD = {
      "ref": "마 2:9",
      "effect": {
       "type": "moveTo",
-      "to": 24
+      "to": 26
      }
     },
     {
      "id": "w6",
-     "title": "가장 가까운 길",
-     "text": "가장 가까운 길로 가요. 주인이 있으면 통행료를 내요.",
+     "title": "길이요 진리요",
+     "text": "가장 가까운 길로 가요. 주인이 있으면 통행료를 두 배로 내요.",
      "ref": "요 14:6",
      "effect": {
       "type": "nearest",
-      "kind": "road"
+      "kind": "road",
+      "rentTimes": 2
      }
     },
     {
@@ -292,7 +319,27 @@ window.BOARD = {
      "ref": "왕상 18:38",
      "effect": {
       "type": "moveTo",
-      "to": 16
+      "to": 18
+     }
+    },
+    {
+     "id": "w15",
+     "title": "백오십삼 마리",
+     "text": "그물이 찢어질 만큼 고기를 잡았어요. 100달란트를 받아요.",
+     "ref": "요 21:11",
+     "effect": {
+      "type": "money",
+      "amount": 100
+     }
+    },
+    {
+     "id": "w16",
+     "title": "새벽 기도 개근상",
+     "text": "한 해 동안 빠짐없이 나왔어요! 50달란트를 받아요.",
+     "ref": "시 5:3",
+     "effect": {
+      "type": "money",
+      "amount": 50
      }
     }
    ]
@@ -365,6 +412,7 @@ window.BOARD = {
   "unmortgageRate": 1.1,
   "sellRate": 0.5,
   "maxLevel": 5,
+  "mortgageTransferRate": 0.1,
   "minPlayers": 2,
   "maxPlayers": 8
  },
@@ -439,6 +487,11 @@ window.BOARD = {
    ],
    "mortgage": 45,
    "desc": "이스라엘 자손이 애굽에서 살던 땅 (창 47:27)"
+  },
+  {
+   "type": "card",
+   "deck": "word",
+   "name": "말씀 카드"
   },
   {
    "type": "property",
@@ -554,6 +607,11 @@ window.BOARD = {
    ],
    "mortgage": 85,
    "desc": "사무엘 선지자의 고향 (삼상 7:17)"
+  },
+  {
+   "type": "card",
+   "deck": "grace",
+   "name": "은혜 카드"
   },
   {
    "type": "property",
@@ -685,6 +743,13 @@ window.BOARD = {
    "desc": "예수님이 자라신 마을 (눅 2:51)"
   },
   {
+   "type": "utility",
+   "name": "실로암 못",
+   "price": 160,
+   "mortgage": 80,
+   "desc": "눈먼 사람이 씻고 보게 된 못 (요 9:7)"
+  },
+  {
    "type": "property",
    "name": "가버나움",
    "group": "gospel",
@@ -738,11 +803,9 @@ window.BOARD = {
    "desc": "바울이 두 해 동안 말씀을 가르친 곳 (행 19:10)"
   },
   {
-   "type": "utility",
-   "name": "실로암 못",
-   "price": 160,
-   "mortgage": 80,
-   "desc": "눈먼 사람이 씻고 보게 된 못 (요 9:7)"
+   "type": "card",
+   "deck": "grace",
+   "name": "은혜 카드"
   },
   {
    "type": "property",
@@ -769,8 +832,8 @@ window.BOARD = {
   },
   {
    "type": "card",
-   "deck": "grace",
-   "name": "은혜 카드"
+   "deck": "word",
+   "name": "말씀 카드"
   },
   {
    "type": "property",
@@ -787,6 +850,12 @@ window.BOARD = {
    ],
    "mortgage": 170,
    "desc": "십자가와 부활, 성령 강림의 도성 (행 2:1)"
+  },
+  {
+   "type": "tax",
+   "name": "건축 헌금",
+   "amount": 100,
+   "desc": "성전 건축 헌금 100달란트를 드려요."
   },
   {
    "type": "property",
@@ -836,5 +905,5 @@ window.BOARD = {
   5,
   12
  ],
- "WILDERNESS": 9
+ "WILDERNESS": 10
 };

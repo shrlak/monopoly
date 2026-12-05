@@ -13,7 +13,7 @@
     start: ["start", "🌅"], wilderness: ["wilderness", "🏜️"], sabbath: ["sabbath", "🕯️"], whale: ["whale", "🐋"],
     tax: ["tax", "🪙"], road: ["road", "🛤️"], grace: ["grace", "✨"], word: ["word", "📖"],
   };
-  const LSK = { name: "pl.ui.name", token: "pl.ui.token", sound: "pl.sound" };
+  const LSK = { name: "pl.ui.name", token: "pl.ui.token", sound: "pl.sound", zoom: "pl.ui.zoom" };
   const EMOTES_DEFAULT = ["🙏", "🙌", "😂", "😱", "👏", "🔥", "❤️", "😭"];
   // asset folder, resolved from this script's own address (works from index.html and ui/dev.html)
   const ASSET = (function () {
@@ -46,14 +46,27 @@
     return `<img class="${cls || ""}" src="${src}" alt="${esc(alt || "")}" draggable="false" onerror="${fb}">`;
   }
   const tokenImg = (k, cls) => imgTag(`${ASSET}tokens/${k}.svg`, TOKEN_EMOJI[k] || "●", cls || "pl-tok-img", (BD().TOKENS[k] || {}).name || k);
+  // the second tax square gets its own art when the ART agent made it; else the first tax art
+  function taxImg(i) {
+    const taxes = (BD().SQUARES || []).map((q, k) => (q.type === "tax" ? k : -1)).filter((k) => k >= 0);
+    if (taxes.indexOf(i) > 0) {
+      const fb = `this.onerror=function(){this.onerror=null;var s=document.createElement('span');s.className='pl-emo pl-tile-img';s.textContent='🪙';this.replaceWith(s)};this.src='${ASSET}tiles/tax.svg'`;
+      return `<img class="pl-tile-img" src="${ASSET}tiles/tax2.svg" alt="" draggable="false" onerror="${fb}">`;
+    }
+    return imgTag(`${ASSET}tiles/tax.svg`, "🪙", "pl-tile-img");
+  }
   function tileImg(sq, i) {
     let key;
     if (sq.type === "card") key = sq.deck === "word" ? "word" : "grace";
-    else if (sq.type === "utility") return imgTag(`${ASSET}tiles/${i === 30 ? "utility-pool" : "utility-well"}.svg`, i === 30 ? "🌊" : "💧", "pl-tile-img");
+    else if (sq.type === "utility") {
+      const pool = /못|호수|바다/.test(sq.name || "");
+      return imgTag(`${ASSET}tiles/${pool ? "utility-pool" : "utility-well"}.svg`, pool ? "🌊" : "💧", "pl-tile-img");
+    } else if (sq.type === "tax") return taxImg(i);
     else key = sq.type;
     const t = TILE[key];
     return t ? imgTag(`${ASSET}tiles/${t[0]}.svg`, t[1], "pl-tile-img") : "";
   }
+  const botImg = (cls) => imgTag(`${ASSET}icons/bot.svg`, "🤖", cls || "pl-bot-img", "AI");
   const sqColor = (i) => {
     const q = SQ(i), g = q.group && GRP(q.group);
     if (g) return g.color;
@@ -63,17 +76,34 @@
   };
   const typeLabel = (q) => ({ road: "길", utility: "우물과 못", card: "카드", tax: "헌금", start: "출발", wilderness: "모서리", sabbath: "모서리", whale: "모서리" }[q.type] || "");
   const buyable = (i) => ["property", "road", "utility"].includes(SQ(i).type);
+  // ---- board geometry: N squares on a (N/4 + 1)² ring; never hard-code counts or indices ----
+  const NSQ = () => (BD().SQUARES || []).length || 40;
+  const SIDE = () => Math.max(2, Math.round(NSQ() / 4));
+  const WILD = () => (typeof BD().WILDERNESS === "number" ? BD().WILDERNESS : SIDE());
+  // [row, col] in the grid, 1-based. 0 = bottom-right corner, then clockwise as seen (bottom row right→left …)
   function gridPos(i) {
-    if (i === 0) return [10, 10];
-    if (i < 9) return [10, 10 - i];
-    if (i === 9) return [10, 1];
-    if (i < 18) return [19 - i, 1];
-    if (i === 18) return [1, 1];
-    if (i < 27) return [1, i - 17];
-    if (i === 27) return [1, 10];
-    return [i - 26, 10];
+    const s = SIDE(), g = s + 1;
+    if (i <= s) return [g, g - i];
+    if (i <= 2 * s) return [g - (i - s), 1];
+    if (i <= 3 * s) return [1, 1 + (i - 2 * s)];
+    return [1 + (i - 3 * s), g];
   }
-  const sideOf = (i) => (i % 9 === 0 ? "corner" : i < 9 ? "bottom" : i < 18 ? "left" : i < 27 ? "top" : "right");
+  function sideOf(i) {
+    const s = SIDE();
+    return i % s === 0 ? "corner" : i < s ? "bottom" : i < 2 * s ? "left" : i < 3 * s ? "top" : "right";
+  }
+  // square names on a phone: split at spaces into (at most) two lines; long lines get a smaller font
+  function nameLines(name) {
+    const parts = String(name || "").split(/\s+/).filter(Boolean);
+    if (parts.length <= 1) return [String(name || "")];
+    return [parts[0], parts.slice(1).join(" ")];
+  }
+  function sqNameHTML(name) {
+    const lines = nameLines(name);
+    const max = Math.max.apply(null, lines.map((l) => l.length));
+    const cls = max >= 5 ? " is-xs" : max === 4 ? " is-sm" : "";
+    return `<div class="pl-sq-name${cls}${lines.length > 1 ? " is-2" : ""}">${lines.map(esc).join("<br>")}</div>`;
+  }
   const groupSquares = (g) => BD().SQUARES.map((q, i) => (q.group === g ? i : -1)).filter((i) => i >= 0);
   function findCard(deck, id) {
     const d = (BD().DECKS || {})[deck];
@@ -93,6 +123,8 @@
     sqEls: [], tokenEls: {}, cashEls: {}, potEl: null, boardEl: null, stripKey: "",
     homeCode: "", homeToken: null, sound: false, endKey: "", endHidden: false,
     tradeDraft: null, lastTurnChip: null, fxReady: false,
+    zoom: false, viewEl: null, camPid: null, camRaf: 0, landed: null,
+    feeSeen: new Set(), pinOpen: false, pausedKey: "", lobbySeen: -1,
   };
   const T = () => S.T || {};
   const terms = () => (T().terms || {});
@@ -102,6 +134,35 @@
   const isMe = (id) => id && id === S.meId;
   const sqName = (i) => SQ(i).name;
   const cur = () => (BD().CURRENCY || {}).short || "T";
+  const isEndless = (v) => !!(v = v || S.view) && !!v.settings && v.settings.mode === "endless";
+  const isAuto = (p) => !!p && !p.bankrupt && !!(p.isBot || p.auto);
+  const myFees = (v) => ((v = v || S.view) && v.mortgageFees || []).filter((f) => f.playerId === S.meId);
+  // what the debtor could still raise (contract): cash + half of all building costs + mortgage values of unmortgaged squares
+  function raisable(pid) {
+    const v = S.view;
+    const p = P(pid);
+    if (!v || !p) return 0;
+    let t = p.cash || 0;
+    Object.keys(v.squares || {}).forEach((k) => {
+      const st = v.squares[k];
+      if (st.ownerId !== pid) return;
+      const q = SQ(+k);
+      if (q.group && st.level) t += st.level * ((GRP(q.group) || {}).build || 0) / 2;
+      if (!st.mortgaged) t += q.mortgage != null ? q.mortgage : Math.floor((q.price || 0) / 2);
+    });
+    return t;
+  }
+  function relTime(at) {
+    const d = Math.max(0, Date.now() - Number(at || 0));
+    const m = Math.floor(d / 60000), h = Math.floor(d / 3600000), day = Math.floor(d / 86400000);
+    if (m < 1) return "방금 전";
+    if (h < 1) return `${m}분 전`;
+    if (day < 1) return `${h}시간 전`;
+    if (day < 30) return `${day}일 전`;
+    const dt = new Date(Number(at));
+    return `${dt.getFullYear()}.${dt.getMonth() + 1}.${dt.getDate()}`;
+  }
+  function vibrate(p) { try { if (S.sound && navigator.vibrate) navigator.vibrate(p); } catch (e) { /* ignore */ } }
 
   // ---------- FX bridge (every call guarded; never blocks forever) ----------
   function fxFn(name) { const F = window.FX; return F && typeof F[name] === "function" ? F[name].bind(F) : null; }
@@ -118,7 +179,7 @@
     try {
       f({
         root: S.root,
-        boardEl: S.boardEl,
+        boardEl: S.viewEl || S.boardEl,
         squareRect: (i) => (S.sqEls[i] ? S.sqEls[i].getBoundingClientRect() : new DOMRect()),
         tokenEl: (pid) => S.tokenEls[pid] || null,
         cashEl: (pid) => S.cashEls[pid] || null,
@@ -257,7 +318,8 @@
     const toks = Object.keys(BD().TOKENS || {});
     if (!S.homeToken || !toks.includes(S.homeToken)) S.homeToken = ls.get(LSK.token, toks[0] || "dove");
     const name = ls.get(LSK.name, "");
-    const last = S.api && typeof S.api.lastSession === "function" ? safe(() => S.api.lastSession()) : null;
+    const hasSaved = !!(S.api && typeof S.api.savedGames === "function");
+    const last = !hasSaved && S.api && typeof S.api.lastSession === "function" ? safe(() => S.api.lastSession()) : null;
     S.stage.innerHTML = `
     <div class="pl-screen pl-home">
       <div class="pl-home-glow"></div>
@@ -276,14 +338,49 @@
           <input class="pl-input pl-code-input" id="pl-code" data-input="code" maxlength="5" placeholder="ABCDE" autocapitalize="characters" autocomplete="off" spellcheck="false" enterkeyhint="go" value="${esc(code || "")}" aria-label="방 코드">
           ${btn("join", "참가하기", { cls: "pl-btn-night" })}
         </div>
+        <div class="pl-pin-row" id="pl-pin-row" hidden>
+          <input class="pl-input pl-pin-input" id="pl-pin" data-input="pin" maxlength="4" inputmode="numeric" pattern="[0-9]*" placeholder="PIN 4자리" autocomplete="off" aria-label="PIN (다른 폰에서 이어할 때)">
+          <small>게임 중인 방에 다른 폰으로 들어갈 때만 적어요. 이름도 그 방에서 쓰던 이름 그대로요.</small>
+        </div>
+        <button type="button" class="pl-pin-link" data-act="pinReveal" id="pl-pin-link">다른 폰에서 하던 게임이 있나요? PIN으로 이어하기</button>
       </div>
+      <section class="pl-saved" id="pl-saved" hidden></section>
       <div class="pl-home-links">
         ${btn("rules", "📖 게임 방법 보기", { cls: "pl-btn-link" })}
-        ${last && last.code ? btn("resume", `↩︎ ${esc(last.code)} 방으로 돌아가기`, { cls: "pl-btn-link" }) : ""}
+        ${last && last.code ? btn("resumeLast", `↩︎ ${esc(last.code)} 방으로 돌아가기`, { cls: "pl-btn-link" }) : ""}
       </div>
       <p class="pl-home-foot">${esc(T().tagline || "")}</p>
     </div>`;
     if (code) setTimeout(() => { const n = document.getElementById("pl-name"); if (n && !n.value) n.focus(); }, 300);
+    if (hasSaved) loadSaved();
+  }
+  // "이어하기": games this phone has played (api.savedGames → [{code, name, at}], newest first)
+  function loadSaved() {
+    let p;
+    try { p = Promise.resolve(S.api.savedGames()); } catch (e) { return; }
+    p.then((list) => {
+      if (S.screen !== "home") return;
+      const box = document.getElementById("pl-saved");
+      if (!box) return;
+      list = Array.isArray(list) ? list : list && Array.isArray(list.games) ? list.games : [];
+      list = list.filter((g) => g && g.code).slice(0, 10);
+      S.saved = list;
+      box.hidden = !list.length;
+      if (!list.length) { box.innerHTML = ""; return; }
+      box.innerHTML = `<h3 class="pl-saved-h">↩︎ 이어하기 <small>이 폰에서 하던 순례</small></h3>
+        <div class="pl-saved-list">${list.map((g) => `<button type="button" class="pl-saved-row" data-act="resumeGame" data-arg="${esc(g.code)}" data-bk="resumeGame:${esc(g.code)}">
+          <span class="pl-saved-code">${esc(g.code)}</span>
+          <span class="pl-saved-main"><b>${esc(g.name || "")}</b><small>${esc(relTime(g.at))}</small></span>
+          <span class="pl-saved-go">이어하기 →</span><span class="pl-spin" aria-hidden="true"></span></button>`).join("")}</div>`;
+    }).catch(() => { /* ignore */ });
+  }
+  function pinPrompt(code, name, why) {
+    S.pinOpen = true;
+    openModal(`<div class="pl-modal-title">🔑 PIN으로 이어하기</div>
+      <div class="pl-modal-text">${esc(why || "이 폰은 그 방에 처음이에요.")}<br>방 <b>${esc(code)}</b>에서 <b>${esc(name || "")}</b>님이 쓰던 PIN 4자리를 적어 주세요.<br><small>PIN은 게임 중 메뉴에서 볼 수 있어요.</small></div>
+      <input class="pl-input pl-pin-input pl-pin-modal" id="pl-pin-m" data-input="pin" maxlength="4" inputmode="numeric" pattern="[0-9]*" placeholder="● ● ● ●" autocomplete="off" aria-label="PIN">
+      <div class="pl-modal-btns">${btn("modalCancel", "취소", { cls: "pl-btn-ghost" })}${btn("pinJoin", "이어하기", { cls: "pl-btn-gold", arg: code + ":" + (name || "") })}</div>`, { resolve: () => { S.pinOpen = false; } });
+    setTimeout(() => { const i = document.getElementById("pl-pin-m"); if (i) i.focus(); }, 320);
   }
   function safe(f) { try { return f(); } catch (e) { return null; } }
   function imgLogo() {
@@ -326,17 +423,20 @@
     const maxP = (BD().RULES || {}).maxPlayers || 8;
     const taken = {};
     players.forEach((p) => { taken[p.tokenKey] = p; });
-    const nonHostReady = players.filter((p) => p.id !== v.hostId).every((p) => p.ready);
+    const nonHostReady = players.filter((p) => p.id !== v.hostId && !p.isBot).every((p) => p.ready);
+    const endless = isEndless(v);
     const startWhy = players.length < 2 ? "2명 이상 모여야 시작할 수 있어요" : !nonHostReady ? "모두 준비를 마쳐야 시작할 수 있어요" : null;
     const rows = players.map((p) => `
-      <div class="pl-lp${p.online === false ? " is-off" : ""}${p.id === v.meId ? " is-me" : ""}" style="--pc:${p.color}">
-        <div class="pl-av">${tokenImg(p.tokenKey)}<i class="pl-dot"></i></div>
+      <div class="pl-lp${p.online === false && !p.isBot ? " is-off" : ""}${p.id === v.meId ? " is-me" : ""}${p.isBot ? " is-bot" : ""}" style="--pc:${p.color}">
+        <div class="pl-av">${tokenImg(p.tokenKey)}${p.isBot ? `<i class="pl-bot-badge" title="AI">${botImg()}</i>` : '<i class="pl-dot"></i>'}</div>
         <div class="pl-lp-main"><div class="pl-lp-name">${esc(p.name)}${p.id === v.meId ? " <em>나</em>" : ""}${p.isHost || p.id === v.hostId ? ' <span class="pl-crown" title="방장">👑</span>' : ""}</div>
-          <div class="pl-lp-sub">${esc((toks[p.tokenKey] || {}).name || "")}${p.online === false ? " · 연결 끊김" : ""}</div></div>
-        <div class="pl-lp-state">${p.id === v.hostId ? '<span class="pl-tag gold">방장</span>' : p.ready ? '<span class="pl-tag green">준비 완료</span>' : '<span class="pl-tag">준비 중</span>'}</div>
-        ${amHost && p.id !== v.meId ? btn("kick", "내보내기", { arg: p.id, cls: "pl-btn-xs pl-btn-ghost" }) : ""}
+          <div class="pl-lp-sub">${p.isBot ? "AI 순례자 · 스스로 굴리고 사고팔아요" : esc((toks[p.tokenKey] || {}).name || "")}${p.online === false && !p.isBot ? " · 연결 끊김" : ""}</div></div>
+        <div class="pl-lp-state">${p.id === v.hostId ? '<span class="pl-tag gold">방장</span>' : p.isBot ? '<span class="pl-tag night">AI</span>' : p.ready ? '<span class="pl-tag green">준비 완료</span>' : '<span class="pl-tag">준비 중</span>'}</div>
+        ${amHost && p.id !== v.meId ? btn("kick", p.isBot ? "빼기" : "내보내기", { arg: p.id, cls: "pl-btn-xs pl-btn-ghost" }) : ""}
       </div>`).join("");
-    const empty = Array.from({ length: Math.max(0, Math.min(maxP, Math.max(4, players.length + 1)) - players.length) }, () =>
+    const canBot = amHost && players.length < maxP && typeof (S.api || {}).addBot === "function";
+    const botRow = amHost ? `<div class="pl-addbot">${btn("addBot", `${botImg("pl-bot-img sm")} AI 순례자 추가`, { cls: "pl-btn-night", why: players.length >= maxP ? `${maxP}명이 가득 찼어요` : canBot ? null : "지금은 AI를 추가할 수 없어요" })}<small>사람이 모자라면 AI가 함께 걸어요</small></div>` : "";
+    const empty = Array.from({ length: Math.max(0, Math.min(maxP, Math.max(3, players.length + 1)) - players.length) }, () =>
       `<div class="pl-lp is-empty"><div class="pl-av"></div><div class="pl-lp-main"><div class="pl-lp-name">빈 자리</div><div class="pl-lp-sub">친구를 기다리는 중…</div></div></div>`).join("");
     const tokGrid = Object.keys(toks).map((k) => {
       const owner = taken[k];
@@ -347,19 +447,32 @@
     }).join("");
     const rl = [0, 10, 15, 20, 25, 30];
     const toggle = (key, label, sub) => {
-      const def = { auction: true, pot: false, evenBuild: true };
+      const def = { auction: true, pot: false, evenBuild: true, doubleSalary: false, wildernessRent: true };
       const on = set[key] == null ? def[key] : !!set[key];
       return `<div class="pl-set-row"><div class="pl-set-l"><b>${label}</b><small>${sub}</small></div>
         ${amHost ? `<button type="button" class="pl-switch${on ? " is-on" : ""}" data-act="setting" data-arg="${key}" data-val="${on ? "0" : "1"}" role="switch" aria-checked="${on}" aria-label="${esc(label)}"><i></i></button>` : `<span class="pl-tag${on ? " green" : ""}">${on ? "켜짐" : "꺼짐"}</span>`}</div>`;
     };
+    const MODES = [
+      ["classic", "클래식", "⚖️", "파산하면 빠져요. 마지막 한 사람이 남거나 정한 라운드가 끝나면 끝나요."],
+      ["endless", "무제한", "♾️", "아무도 파산하지 않아요. 저장하고 며칠에 걸쳐 이어 하며, 방장이 끝낼 때 순위를 정해요."],
+    ];
+    const mode = endless ? "endless" : "classic";
+    const modePick = `<div class="pl-modes">${MODES.map((m) => {
+      const on = m[0] === mode;
+      const inner = `<span class="pl-mode-ico">${imgTag(`${ASSET}icons/${m[0]}.svg`, m[2], "pl-mode-img", "")}</span><b>${m[1]}</b><small>${m[3]}</small>`;
+      return amHost ? `<button type="button" class="pl-mode${on ? " is-on" : ""}" data-act="setting" data-arg="mode" data-val="${m[0]}" aria-pressed="${on}">${inner}</button>` : `<div class="pl-mode${on ? " is-on" : " is-dim"}">${inner}</div>`;
+    }).join("")}</div>`;
     const settings = `
       <div class="pl-set-row"><div class="pl-set-l"><b>시작 달란트</b><small>모두 같은 금액으로 출발해요</small></div>
         ${amHost ? `<div class="pl-stepper">${btn("money", "−", { arg: -100, cls: "pl-btn-xs pl-btn-ghost" })}<span class="pl-step-val">${fmt(set.startMoney || 1600)}</span>${btn("money", "+", { arg: 100, cls: "pl-btn-xs pl-btn-ghost" })}</div>` : `<span class="pl-set-v">${fmt(set.startMoney || 1600)} ${cur()}</span>`}</div>
       <div class="pl-set-row col"><div class="pl-set-l"><b>라운드 제한</b><small>정한 라운드가 끝나면 총자산으로 순위를 정해요</small></div>
         <div class="pl-seg">${rl.map((n) => amHost ? `<button type="button" class="pl-seg-b${(set.roundLimit || 0) === n ? " is-on" : ""}" data-act="setting" data-arg="roundLimit" data-val="${n}">${n ? n : "없음"}</button>` : `<span class="pl-seg-b${(set.roundLimit || 0) === n ? " is-on" : ""}">${n ? n : "없음"}</span>`).join("")}</div></div>
       ${toggle("auction", "경매", "아무도 사지 않은 땅은 바로 경매에 올려요")}
-      ${toggle("pot", "구제함", "세금과 헌금을 모아 두었다가 안식일에 멈춘 사람이 받아요")}
-      ${toggle("evenBuild", "고르게 짓기", "같은 색 땅에는 건물을 한 채씩 고르게 지어요")}`;
+      ${toggle("evenBuild", "고르게 짓기", "같은 색 땅에는 건물을 한 채씩 고르게 지어요")}
+      <div class="pl-set-sub">집마다 다른 규칙</div>
+      ${toggle("pot", "구제함", "헌금과 벌금을 모아 두었다가 안식일에 멈춘 사람이 받아요")}
+      ${toggle("doubleSalary", "새벽 기도 두 배", "새벽 기도에 정확히 멈추면 만나를 400달란트 받아요")}
+      ${toggle("wildernessRent", "광야에서도 통행료", "광야에 머무는 동안에도 내 땅의 통행료를 받아요")}`;
     return `
       <header class="pl-lob-hdr">
         ${btn("leave", "← 나가기", { cls: "pl-btn-link" })}
@@ -372,8 +485,9 @@
         <div class="pl-code-btns">${btn("share", "🔗 초대 링크 보내기", { cls: "pl-btn-gold" })}${btn("copyCode", "코드 복사", { cls: "pl-btn-ghost" })}</div>
         <p class="pl-code-hint">친구에게 코드나 링크를 보내 주세요 · ${players.length}/${maxP}명</p>
       </section>
-      <section class="pl-card"><h3 class="pl-h3">순례자들</h3><div class="pl-lp-list">${rows}${empty}</div></section>
+      <section class="pl-card"><h3 class="pl-h3">순례자들 <small>${players.length}/${maxP}</small></h3><div class="pl-lp-list">${rows}${empty}</div>${botRow}</section>
       <section class="pl-card"><h3 class="pl-h3">내 말 고르기</h3><div class="pl-token-grid">${tokGrid}</div></section>
+      <section class="pl-card"><h3 class="pl-h3">게임 방식 ${amHost ? '<small>방장이 골라요</small>' : '<small>방장이 정해요</small>'}</h3>${modePick}</section>
       <section class="pl-card"><h3 class="pl-h3">게임 설정 ${amHost ? '<small>방장만 바꿀 수 있어요</small>' : '<small>방장이 정해요</small>'}</h3>${settings}</section>
       <div class="pl-lob-foot">
         ${amHost ? btn("start", "🎲 " + esc(terms().start || "게임 시작"), { cls: "pl-btn-gold pl-btn-lg", why: startWhy })
@@ -411,11 +525,14 @@
     <div class="pl-screen pl-game">
       <header class="pl-hdr">
         ${btn("menu", "☰", { cls: "pl-btn-icon", title: "메뉴" })}
-        <div class="pl-hdr-mid"><span class="pl-hdr-title">${esc(T().title || "약속의 땅")}</span><span class="pl-hdr-sub" id="pl-hdr-sub"></span></div>
-        ${btn("sound", S.sound ? "🔊" : "🔇", { cls: "pl-btn-icon", title: "소리" })}
+        <div class="pl-hdr-mid"><span class="pl-hdr-title">${esc(T().title || "약속의 땅")}<i class="pl-mode-badge" id="pl-mode-badge" hidden>무제한</i></span><span class="pl-hdr-sub" id="pl-hdr-sub"></span></div>
+        <div class="pl-hdr-r">
+          <button type="button" class="pl-zoom-b${S.zoom ? " is-on" : ""}" data-act="zoom" aria-pressed="${S.zoom}" aria-label="판 확대"><span>${S.zoom ? "⤡" : "🔍"}</span><b>${S.zoom ? "전체" : "확대"}</b></button>
+          ${btn("sound", S.sound ? "🔊" : "🔇", { cls: "pl-btn-icon", title: "소리" })}
+        </div>
       </header>
       <div class="pl-strip" id="pl-strip"></div>
-      <div class="pl-board-wrap"><div class="pl-board" id="pl-board"></div></div>
+      <div class="pl-board-wrap"><div class="pl-board-view" id="pl-view"><div class="pl-board" id="pl-board"></div></div></div>
       <div class="pl-panel-wrap"><div class="pl-panel-host" id="pl-panel"></div></div>
       <nav class="pl-toolbar">
         <button type="button" class="pl-tool" data-act="assets"><span>💼</span><b>내 자산</b></button>
@@ -424,8 +541,12 @@
         <button type="button" class="pl-tool" data-act="log"><span>📜</span><b>기록</b></button>
       </nav>
       <div class="pl-end-host" id="pl-end"></div>
+      <div class="pl-pause-host" id="pl-pause"></div>
     </div>`;
+    S.stage.querySelector(".pl-game").classList.toggle("is-zoom", S.zoom);
     S.boardEl = document.getElementById("pl-board");
+    S.viewEl = document.getElementById("pl-view");
+    S.pausedKey = "";
     S.stripEl = document.getElementById("pl-strip");
     S.panelEl = document.getElementById("pl-panel");
     S.stripKey = "";
@@ -436,6 +557,11 @@
   function buildBoard() {
     const b = S.boardEl;
     const sqs = BD().SQUARES || [];
+    const s = SIDE(), g1 = s + 1;
+    const corners = { 0: "br", [s]: "bl", [2 * s]: "tl", [3 * s]: "tr" };
+    // the ring: corners 1.5 units, the s−1 squares between them 1 unit each
+    b.style.setProperty("--units", String(s + 2));
+    b.style.gridTemplateColumns = b.style.gridTemplateRows = `1.5fr repeat(${s - 1}, 1fr) 1.5fr`;
     let html = "";
     sqs.forEach((q, i) => {
       const [r, c] = gridPos(i);
@@ -446,22 +572,23 @@
         inner = `<div class="pl-corner-art">${tileImg(q, i)}</div><div class="pl-corner-name">${esc(q.name)}</div>${q.type === "start" ? `<div class="pl-corner-sub">만나 +${(BD().RULES || {}).salary || 200}</div>` : ""}`;
       } else if (q.type === "property") {
         inner = `<div class="pl-band" style="--c:${g ? g.color : "#999"}"><div class="pl-bld"></div></div>
-          <div class="pl-sq-body"><div class="pl-sq-name">${esc(q.name)}</div><div class="pl-sq-price">${fmt(q.price)}</div></div>`;
+          <div class="pl-sq-body">${sqNameHTML(q.name)}<div class="pl-sq-price">${fmt(q.price)}</div></div>`;
       } else if (q.type === "road" || q.type === "utility") {
-        inner = `<div class="pl-sq-body pl-sq-iconic"><div class="pl-sq-icon">${tileImg(q, i)}</div><div class="pl-sq-name">${esc(q.name)}</div><div class="pl-sq-price">${fmt(q.price)}</div></div>`;
+        inner = `<div class="pl-sq-body pl-sq-iconic"><div class="pl-sq-icon">${tileImg(q, i)}</div>${sqNameHTML(q.name)}<div class="pl-sq-price">${fmt(q.price)}</div></div>`;
       } else if (q.type === "card") {
-        inner = `<div class="pl-sq-body pl-sq-iconic"><div class="pl-sq-icon">${tileImg(q, i)}</div><div class="pl-sq-name">${esc(q.name)}</div></div>`;
+        inner = `<div class="pl-sq-body pl-sq-iconic"><div class="pl-sq-icon">${tileImg(q, i)}</div>${sqNameHTML(nameLines(q.name)[0])}</div>`;
       } else if (q.type === "tax") {
-        inner = `<div class="pl-sq-body pl-sq-iconic"><div class="pl-sq-icon">${tileImg(q, i)}</div><div class="pl-sq-name">${esc(q.name)}</div><div class="pl-sq-price">−${fmt(q.amount)}</div></div>`;
+        inner = `<div class="pl-sq-body pl-sq-iconic"><div class="pl-sq-icon">${tileImg(q, i)}</div>${sqNameHTML(q.name)}<div class="pl-sq-price">−${fmt(q.amount)}</div></div>`;
       } else {
-        inner = `<div class="pl-sq-body"><div class="pl-sq-name">${esc(q.name)}</div></div>`;
+        inner = `<div class="pl-sq-body">${sqNameHTML(q.name)}</div>`;
       }
-      html += `<div class="pl-sq pl-${side} pl-t-${q.type}${q.deck ? " pl-d-" + q.deck : ""}" data-act="sq" data-arg="${i}" data-sq="${i}" style="grid-row:${r};grid-column:${c}" role="button" aria-label="${esc(q.name)}">${inner}<i class="pl-own"></i><i class="pl-mort">저당</i></div>`;
+      html += `<div class="pl-sq pl-${side}${corners[i] ? " pl-k-" + corners[i] : ""} pl-t-${q.type}${q.deck ? " pl-d-" + q.deck : ""}" data-act="sq" data-arg="${i}" data-sq="${i}" style="grid-row:${r};grid-column:${c}" role="button" aria-label="${esc(q.name)}">${inner}<i class="pl-own"></i><i class="pl-mort">저당</i></div>`;
     });
     const decks = BD().DECKS || {};
     html += `
-      <div class="pl-center" id="pl-center">
+      <div class="pl-center" id="pl-center" style="grid-area:2 / 2 / ${g1} / ${g1}">
         <div class="pl-center-art" style="background-image:url('${ASSET}board-center.svg')"></div>
+        <div class="pl-supply" id="pl-supply" hidden title="은행에 남은 건물"></div>
         <div class="pl-center-title">${esc(T().title || "약속의 땅")}</div>
         <div class="pl-deck pl-deck-grace" data-deck="grace" data-act="deckInfo" data-arg="grace">${imgTag(ASSET + "cards/grace-back.svg", "✨", "pl-deck-img")}<span>${esc((decks.grace || {}).name || "은혜 카드")}</span></div>
         <div class="pl-deck pl-deck-word" data-deck="word" data-act="deckInfo" data-arg="word">${imgTag(ASSET + "cards/word-back.svg", "📖", "pl-deck-img")}<span>${esc((decks.word || {}).name || "말씀 카드")}</span></div>
@@ -536,13 +663,15 @@
       el.classList.toggle("is-out", !!out);
       if (out) return;
       const pos = S.disp.pos[p.id] != null ? S.disp.pos[p.id] : p.pos || 0;
-      const jailed = !!S.disp.jail[p.id] && pos === 9;
+      const jailed = !!S.disp.jail[p.id] && pos === WILD();
       el.classList.toggle("is-jailed", jailed);
       el.classList.toggle("is-turn", p.id === S.disp.turnId);
       const key = pos + (jailed ? "j" : "");
       (groups[key] = groups[key] || []).push({ p, el, pos, jailed });
     });
-    const ts = S.boardEl.clientWidth / 11 * 0.7;
+    // token size from a regular (non-corner) square, so it scales with the ring
+    const ref = S.sqEls[1] || S.sqEls[0];
+    const ts = Math.max(12, Math.min(ref.offsetWidth, ref.offsetHeight) * 0.8);
     Object.values(groups).forEach((list) => {
       list.sort((a, b) => (a.p.id === S.disp.turnId) - (b.p.id === S.disp.turnId) || a.p.seat - b.p.seat);
       const n = list.length;
@@ -550,7 +679,7 @@
         const cell = S.sqEls[t.pos];
         if (!cell) return;
         let cx = cell.offsetLeft + cell.offsetWidth / 2, cy = cell.offsetTop + cell.offsetHeight / 2;
-        if (t.pos === 9) { const d = cell.offsetWidth * 0.2; cx += t.jailed ? d : -d * 0.6; cy += t.jailed ? -d : d * 0.6; }
+        if (t.pos === WILD()) { const d = cell.offsetWidth * 0.2; cx += t.jailed ? d : -d * 0.6; cy += t.jailed ? -d : d * 0.6; }
         const [dx, dy] = fan(n, k, ts, cell);
         if (instant) t.el.classList.add("no-trans");
         t.el.style.transform = "";
@@ -584,7 +713,7 @@
       S.cashEls = {};
       S.stripEl.innerHTML = players.map((p) => `
         <button type="button" class="pl-pc" data-act="player" data-arg="${p.id}" data-pid="${p.id}" style="--pc:${p.color}">
-          <span class="pl-pc-av">${tokenImg(p.tokenKey)}<i class="pl-dot"></i></span>
+          <span class="pl-pc-av">${tokenImg(p.tokenKey)}${p.isBot ? `<i class="pl-bot-badge">${botImg()}</i>` : '<i class="pl-dot"></i>'}</span>
           <span class="pl-pc-info"><span class="pl-pc-name">${esc(p.name)}</span>
             <span class="pl-pc-cash"><b class="pl-cash" data-val="" data-cash="0">0</b><small>${cur()}</small></span></span>
           <span class="pl-pc-badges"></span>
@@ -603,13 +732,15 @@
       chip.classList.toggle("is-turn", turn);
       chip.classList.toggle("is-me", p.id === S.meId);
       chip.classList.toggle("is-out", !!p.bankrupt && !!S.disp.out[p.id]);
-      chip.classList.toggle("is-off", p.online === false);
+      chip.classList.toggle("is-off", p.online === false && !p.isBot);
+      chip.classList.toggle("is-auto", isAuto(p));
       chip.classList.toggle("is-host", p.id === v.hostId);
       const badges = [];
       if (p.id === v.hostId) badges.push('<i title="방장">👑</i>');
       if (p.freeCards > 0) badges.push(`<i title="구원의 손길">🤲${p.freeCards > 1 ? p.freeCards : ""}</i>`);
       if (S.disp.jail[p.id]) badges.push('<i title="광야">🏜️</i>');
-      if (p.bankrupt && S.disp.out[p.id]) badges.push('<i class="pl-out-tag">파산</i>');
+      if (p.auto && !p.isBot && !p.bankrupt) badges.push('<i class="pl-auto-tag" title="자동 진행">자동</i>');
+      if (p.bankrupt && S.disp.out[p.id]) badges.push(`<i class="pl-out-tag">${isEndless(v) ? "나감" : "파산"}</i>`);
       const bh = badges.join("");
       const bel = chip.querySelector(".pl-pc-badges");
       if (bel._h !== bh) { bel._h = bh; bel.innerHTML = bh; }
@@ -674,6 +805,26 @@
       const d = S.boardEl.querySelector(`.pl-deck-${k}`);
       if (d && v.decks) d.style.setProperty("--n", String(Math.min(5, Math.max(1, Math.ceil((v.decks[k] || 0) / 3)))));
     });
+    // bank's building stock: 남은 기도처 / 성전
+    const sup = document.getElementById("pl-supply");
+    const sp = S.disp.supply;
+    if (sup) {
+      sup.hidden = !sp;
+      if (sp) {
+        const H = terms().house || "기도처", HT = terms().hotel || "성전";
+        const html = `<span class="${sp.house <= 0 ? "is-zero" : sp.house <= 4 ? "is-low" : ""}">${imgTag(`${ASSET}icons/supply-house.svg`, "🏠", "pl-sup-img", "")}<small>남은 ${H}</small><b>${fmt(sp.house)}</b></span><i></i><span class="${sp.hotel <= 0 ? "is-zero" : sp.hotel <= 2 ? "is-low" : ""}">${imgTag(`${ASSET}icons/supply-temple.svg`, "🏛️", "pl-sup-img", "")}<small>${HT}</small><b>${fmt(sp.hotel)}</b></span>`;
+        if (sup._h !== html) { sup._h = html; sup.innerHTML = html; }
+      }
+    }
+  }
+  // buildings a level uses from the bank stock
+  const usesOf = (l) => ({ house: l >= 1 && l <= 4 ? l : 0, hotel: l >= 5 ? 1 : 0 });
+  function supplyShift(fromL, toL) {
+    const sp = S.disp.supply;
+    if (!sp) return;
+    const a = usesOf(fromL || 0), b = usesOf(toL || 0);
+    sp.house += a.house - b.house;
+    sp.hotel += a.hotel - b.hotel;
   }
   function updateHeader() {
     const v = S.view;
@@ -681,7 +832,9 @@
     if (!el || !v) return;
     const round = v.turn ? v.turn.round : null;
     const lim = v.settings && v.settings.roundLimit;
-    el.textContent = `방 ${v.code}${round ? ` · ${round}${lim ? "/" + lim : ""}라운드` : ""}`;
+    el.textContent = `방 ${v.code}${round ? ` · ${round}${lim ? "/" + lim : ""}라운드` : ""}${v.paused ? " · 저장됨" : ""}`;
+    const mb = document.getElementById("pl-mode-badge");
+    if (mb) mb.hidden = !isEndless(v);
     const tb = document.getElementById("pl-trade-badge");
     if (tb) {
       const n = (v.trades || []).filter((t) => t.toId === S.meId).length;
@@ -701,6 +854,7 @@
     });
     S.disp.squares = JSON.parse(JSON.stringify(v.squares || {}));
     S.disp.pot = v.pot || 0;
+    S.disp.supply = v.supply ? { house: v.supply.house || 0, hotel: v.supply.hotel || 0 } : null;
     S.disp.turnId = v.turn ? v.turn.playerId : null;
     updateStrip();
     (v.players || []).forEach((p) => setCash(p.id, p.cash, !firstTime));
@@ -740,7 +894,9 @@
     applyBoardState(v);
     updatePanel();
     refreshSheet();
-    checkTrades();
+    showPaused(v);
+    if (!v.paused) { checkFees(); checkTrades(); }
+    else if (S.modal && (S.modal.feeSquare != null || S.modal.tradeId)) closeModal();
     if (v.phase === "ended") showEnd(v);
   }
   function addLog(e) {
@@ -836,9 +992,10 @@
       case "roll": {
         const dd = document.getElementById("pl-dice");
         let usedFx = false;
+        const forCard = e.purpose === "card";
         if (!fast) {
           if (dd) dd.classList.add("is-hidden");
-          const p = fx("rollDice", 4500, e.d1, e.d2, { byMe: e.playerId === me });
+          const p = fx("rollDice", 4500, e.d1, e.d2, { byMe: e.playerId === me, small: forCard, purpose: e.purpose || "move" });
           if (p) { usedFx = true; await p; } else await fallbackDice(e.d1, e.d2);
         }
         setDice(e.d1, e.d2, e.doubles, usedFx);
@@ -847,9 +1004,11 @@
       case "move": {
         const path = Array.isArray(e.path) && e.path.length ? e.path : [e.to];
         const el = S.tokenEls[e.playerId];
+        setLanded(null);
         if (!fast) {
           if (el) el.classList.add("no-trans", "is-moving");
-          const p = fx("hopToken", 1500 + path.length * 450, e.playerId, path, { kind: e.kind || "walk" });
+          camFollow(e.playerId);
+          const p = fx("hopToken", 1500 + path.length * 450, e.playerId, path, { kind: e.kind || "walk", toWilderness: e.to === WILD() && e.kind === "jump" });
           if (p) await p;
           else { if (el) el.classList.remove("no-trans"); await fallbackHop(e.playerId, path, fast); }
           if (el) el.classList.add("no-trans");
@@ -857,6 +1016,8 @@
         S.disp.pos[e.playerId] = e.to;
         layoutTokens(true);
         if (el) el.classList.remove("no-trans", "is-moving");
+        setLanded(e.to, e.playerId);
+        if (!fast) camFollow(e.playerId, 420); else camStop();
         break;
       }
       case "card": {
@@ -872,7 +1033,7 @@
         if (!fast && e.fromId === me) fx("shake", 900);
         await moneyFx(e.fromId, e.toId, e.amount, fast, "rent");
         break;
-      case "pay": await moneyFx(e.fromId || null, e.toId || null, e.amount, fast, e.reason, e); break;
+      case "pay": if (e.reason === "forgive") S.forgivePaid = true; await moneyFx(e.fromId || null, e.toId || null, e.amount, fast, e.reason, e); break;
       case "buy": {
         S.disp.squares[e.square] = { ownerId: e.playerId, level: 0, mortgaged: false };
         renderSquare(e.square);
@@ -892,6 +1053,8 @@
       }
       case "build": case "sell": {
         const st = S.disp.squares[e.square] || { ownerId: e.playerId, level: 0, mortgaged: false };
+        supplyShift(st.level || 0, e.level);
+        updateCenter();
         st.level = e.level;
         S.disp.squares[e.square] = st;
         renderSquare(e.square);
@@ -914,9 +1077,35 @@
         S.disp.turnId = e.playerId;
         updateStrip();
         layoutTokens();
-        if (!fast) await banner(e.playerId === me ? "내 차례예요!" : `${nameOf(e.playerId)}님 차례`, e.playerId === me ? "good" : "turn");
+        if (!fast) camFollow(e.playerId, 700);
+        if (!fast && e.playerId === me) vibrate([28, 50, 28]);
+        if (!fast) {
+          const tp = P(e.playerId);
+          await banner(e.playerId === me ? "내 차례예요!" : `${nameOf(e.playerId)}님 차례${tp && tp.isBot ? " 🤖" : ""}`, e.playerId === me ? "good" : "turn");
+        }
         break;
       }
+      case "forgive": {
+        if (!fast) {
+          let p = fx("grace", 5500, e.playerId, { amount: e.amount, toId: e.toId || null });
+          if (!p) p = banner("은혜의 탕감 🕊️", "good");
+          await p;
+          // the bank covers the rest: coins from the bank to the creditor (counters settle from the view)
+          if (e.toId && e.amount && !S.forgivePaid) { const m = fx("money", 2500, null, S.cashEls[e.toId] || null, e.amount); if (m) await m; }
+        }
+        S.forgivePaid = false;
+        toastEv(e);
+        break;
+      }
+      case "mortgageFee": {
+        if (e.lift) { const st = S.disp.squares[e.square]; if (st) { st.mortgaged = false; renderSquare(e.square); flashSquare(e.square); } }
+        if (!isMe(e.playerId)) toastEv(e);
+        break;
+      }
+      case "pause": if (!fast) await banner("게임을 저장했어요", "info"); toastEv(e); if (S.view && S.view.paused) showPaused(S.view); break;
+      case "resume": if (!fast) await banner("다시 이어 가요!", "good"); toastEv(e); break;
+      case "auto": updateStrip(); toastEv(e); break;
+      case "rejoin": case "addBot": toastEv(e); break;
       case "wilderness": {
         S.disp.jail[e.playerId] = true;
         updateStrip();
@@ -947,6 +1136,49 @@
     el.classList.remove("flash"); void el.offsetWidth; el.classList.add("flash");
     setTimeout(() => el.classList.remove("flash"), 1200);
   }
+  // soft glow on the square a token just landed on (stays until the next move)
+  function setLanded(i, pid) {
+    if (S.landed != null && S.sqEls[S.landed]) S.sqEls[S.landed].classList.remove("is-landed");
+    S.landed = i;
+    if (i == null || !S.sqEls[i]) return;
+    S.sqEls[i].style.setProperty("--lc", pid ? colorOf(pid) : "var(--gold)");
+    S.sqEls[i].classList.add("is-landed");
+  }
+  function toastEv(e) {
+    if (isMe(e.playerId) && ["auto", "pause", "resume"].includes(e.type) && S.selfToast === e.type) { S.selfToast = null; return; }
+    const t = eventText(e);
+    if (t) toast(t);
+  }
+  // ---- camera: in zoom mode the board view scrolls smoothly to keep a token in the middle ----
+  function camStop() { S.camPid = null; if (S.camRaf) cancelAnimationFrame(S.camRaf); S.camRaf = 0; }
+  function camFollow(pid, ms) {
+    if (!S.zoom || !S.viewEl || !S.tokenEls[pid] || document.hidden) return;
+    S.camPid = pid;
+    clearTimeout(S.camStopT);
+    if (ms) S.camStopT = setTimeout(() => { if (S.camPid === pid) camStop(); }, ms);
+    if (S.camRaf) return;
+    const loop = () => {
+      const v = S.viewEl, el = S.camPid && S.tokenEls[S.camPid];
+      if (!v || !el || !S.zoom) { S.camRaf = 0; return; }
+      const r = el.getBoundingClientRect(), vr = v.getBoundingClientRect();
+      const cx = r.left + r.width / 2 - vr.left + v.scrollLeft, cy = r.top + r.height / 2 - vr.top + v.scrollTop;
+      const tx = Math.max(0, Math.min(v.scrollWidth - v.clientWidth, cx - v.clientWidth / 2));
+      const ty = Math.max(0, Math.min(v.scrollHeight - v.clientHeight, cy - v.clientHeight / 2));
+      const dx = tx - v.scrollLeft, dy = ty - v.scrollTop;
+      if (Math.abs(dx) > 0.5) v.scrollLeft += dx * 0.14;
+      if (Math.abs(dy) > 0.5) v.scrollTop += dy * 0.14;
+      S.camRaf = requestAnimationFrame(loop);
+    };
+    S.camRaf = requestAnimationFrame(loop);
+  }
+  // jump the camera (no animation) to a player's token, e.g. when turning zoom on
+  function camJump(pid) {
+    const v = S.viewEl, el = pid && S.tokenEls[pid];
+    if (!S.zoom || !v || !el) return;
+    const cx = el.offsetLeft + el.offsetWidth / 2, cy = el.offsetTop + el.offsetHeight / 2;
+    v.scrollLeft = Math.max(0, cx - v.clientWidth / 2);
+    v.scrollTop = Math.max(0, cy - v.clientHeight / 2);
+  }
 
   // human sentences for events
   function eventText(e) {
@@ -955,7 +1187,9 @@
     const T$ = (a) => `${fmt(a)}달란트`;
     const deckName = (d) => (((BD().DECKS || {})[d] || {}).name || "카드");
     switch (e.type) {
-      case "roll": return `${n(e.playerId)} 주사위를 굴려 ${e.d1}·${e.d2} (합 ${e.d1 + e.d2})${e.doubles ? " 더블!" : ""}`;
+      case "roll":
+        if (e.purpose === "card") return `${n(e.playerId)} 카드 말씀대로 주사위를 다시 굴렸어요 (합 ${e.d1 + e.d2})`;
+        return `${n(e.playerId)} 주사위를 굴려 ${e.d1}·${e.d2} (합 ${e.d1 + e.d2})${e.doubles ? " 더블!" : ""}`;
       case "move": {
         const s = sqName(e.to);
         if (e.kind === "back") return `${n(e.playerId)} ${josa(s, "으로/로")} 물러났어요`;
@@ -968,6 +1202,8 @@
       case "pay": {
         const why = { tax: "헌금", card: "카드", fine: "벌금", build: "건축비", unmortgage: "저당 해제", debt: "빚", trade: "거래", auction: "낙찰금", pot: "구제함" }[e.reason] || "";
         if ((e.reason === "pot" || e.fromPot) && e.toId) return `${n(e.toId)} 구제함에서 ${T$(e.amount)}를 받았어요 🎉`;
+        if (e.reason === "mortgageFee") return ""; // the mortgageFee line says it
+        if (e.reason === "forgive" && e.toId) return `은행이 대신 갚아 ${n(e.toId)} ${T$(e.amount)}를 받았어요 🕊️`;
         if (e.fromId && e.toId) return `${n(e.fromId)} ${nn(e.toId)}에게 ${why ? why + " " : ""}${T$(e.amount)}를 보냈어요`;
         if (e.toId) return `${n(e.toId)} ${why ? why + "로 " : ""}${T$(e.amount)}를 받았어요`;
         if (e.fromId) {
@@ -999,6 +1235,13 @@
       case "debt": return `${n(e.playerId)} ${T$(e.amount)}를 갚아야 해요`;
       case "bankrupt": return `${n(e.playerId)} 파산했어요${e.toId ? ` · 재산이 ${nn(e.toId)}에게 넘어갔어요` : ""}`;
       case "turn": return isMe(e.playerId) ? `내 차례예요 (${e.round}라운드)` : `${nameOf(e.playerId)}님의 차례예요 (${e.round}라운드)`;
+      case "forgive": return `${n(e.playerId)} 은혜의 탕감을 받았어요${e.amount ? ` · 모자란 ${T$(e.amount)}는 은행이 ${nn(e.toId)}에게 대신 갚았어요` : ""}`;
+      case "mortgageFee": return e.lift ? `${n(e.playerId)} 받은 ${sqName(e.square)}의 저당을 바로 풀었어요 (${T$(e.amount)})` : `${n(e.playerId)} ${sqName(e.square)} 수수료 ${T$(e.amount)}를 내고 저당을 그대로 두었어요`;
+      case "pause": return `${isMe(e.playerId) ? "내가" : `${nameOf(e.playerId)}님이`} 게임을 저장하고 잠시 멈췄어요`;
+      case "resume": return `${isMe(e.playerId) ? "내가" : `${nameOf(e.playerId)}님이`} 게임을 다시 시작했어요`;
+      case "auto": return e.on ? `${nn(e.playerId)}의 차례를 이제 AI가 대신 진행해요 🤖` : `${nn(e.playerId)}${isMe(e.playerId) ? "가" : "이"} 다시 직접 진행해요`;
+      case "addBot": return `${e.name || nameOf(e.playerId)}님(AI)이 함께 순례해요 🤖`;
+      case "rejoin": return `${isMe(e.playerId) ? "내가" : `${nameOf(e.playerId)}님이`} 다른 기기로 다시 들어왔어요`;
       case "emote": return `${nn(e.playerId)}: ${e.emoji}`;
       case "join": return `${e.name || nameOf(e.playerId)}님이 들어왔어요`;
       case "leave": return `${e.name || nameOf(e.playerId)}님이 나갔어요`;
@@ -1018,7 +1261,8 @@
     const playing = !!(v && v.phase === "playing");
     const myTurn = playing && !!v.turn && v.turn.playerId === S.meId;
     const inDebt = playing && !!v.debt && v.debt.playerId === S.meId;
-    return { v, me, playing, myTurn, inDebt, otherDebt: playing && !!v.debt && !inDebt, auction: playing && !!v.auction };
+    const paused = playing && !!v.paused;
+    return { v, me, playing, myTurn, inDebt, otherDebt: playing && !!v.debt && !inDebt, auction: playing && !!v.auction, paused, endless: isEndless(v), fees: playing ? myFees(v) : [] };
   }
   function updatePanel() {
     if (!S.panelEl || !S.view) return;
@@ -1034,8 +1278,14 @@
     const t = v.turn;
     const curP = P(t.playerId);
     if (!me) return "";
-    if (me.bankrupt) return waitHTML(v, curP, `관전 중이에요 · ${curP ? esc(curP.name) + "님이 " + esc((T().stageText || {})[t.stage] || "") : ""}`);
+    if (c.paused) return `<div class="pl-panel pl-panel-wait"><div class="pl-wait-line"><span class="pl-pause-ico">⏸</span><span>게임이 저장되어 잠시 쉬고 있어요</span></div></div>`;
+    const autoBar = me.auto && !me.bankrupt && !me.isBot ? `<div class="pl-auto-bar">${botImg("pl-bot-img sm")}<span>자동 진행 중이에요 · AI가 대신 굴려요</span>${btn("autoMe", "직접 하기", { arg: "0", cls: "pl-btn-xs pl-btn-gold" })}</div>` : "";
+    return autoBar + panelMain(v, c, me, t, curP);
+  }
+  function panelMain(v, c, me, t, curP) {
     if (v.auction) return auctionHTML(v, me);
+    if (me.bankrupt) return waitHTML(v, curP, `관전 중이에요 · ${curP ? esc(curP.name) + "님이 " + esc((T().stageText || {})[t.stage] || "") : ""}`);
+    if (c.fees.length && !c.inDebt) return feePanelHTML(c.fees);
     if (v.debt) return c.inDebt ? debtHTML(v, me) : waitHTML(v, P(v.debt.playerId), `${esc(nameOf(v.debt.playerId))}님이 빚을 정리하는 중이에요 (${fmt(v.debt.amount)}${cur()})`);
     if (!c.myTurn) return waitHTML(v, curP);
     if (S.playing) return `<div class="pl-panel pl-panel-wait"><div class="pl-wait-line">${avatar(me, "is-pulse")}<span>말이 움직이는 중…</span></div></div>`;
@@ -1049,7 +1299,7 @@
         const tries = me.wildernessTries || 0;
         const fine = (BD().RULES || {}).wildernessFine || 50;
         return `<div class="pl-panel pl-panel-wild">
-          <div class="pl-wild-head">${tileImg(SQ(9), 9)}<div><div class="pl-panel-title">광야에 머무는 중</div><div class="pl-panel-hint">더블이 나오면 바로 나가요 · 도전 ${tries}/${(BD().RULES || {}).wildernessMaxTries || 3}</div></div></div>
+          <div class="pl-wild-head">${tileImg(SQ(WILD()), WILD())}<div><div class="pl-panel-title">광야에 머무는 중</div><div class="pl-panel-hint">더블이 나오면 바로 나가요 · 도전 ${tries}/${(BD().RULES || {}).wildernessMaxTries || 3}</div></div></div>
           ${btn("roll", `🎲 ${esc(terms().tryDoubles || "더블에 도전")}`, { cls: "pl-btn-gold pl-btn-lg" })}
           <div class="pl-row2">
             ${btn("payFine", esc(terms().payFine || `벌금 ${fine} 내고 나가기`), { cls: "pl-btn-night", why: me.cash < fine ? "달란트가 부족해요" : null })}
@@ -1066,12 +1316,67 @@
   function waitHTML(v, p, text) {
     const t = v.turn || {};
     const st = (T().stageText || {})[t.stage] || "";
-    const offline = p && p.online === false && p.id !== S.meId;
-    const line = text || (p ? `<b>${esc(p.name)}</b>님이 ${esc(st)}` : "");
-    return `<div class="pl-panel pl-panel-wait">
+    const bot = isAuto(p);
+    const offline = p && p.online === false && p.id !== S.meId && !bot;
+    const line = text || (p ? (bot ? `<b>${esc(p.name)}</b>${p.isBot ? "" : "님 대신"} AI가 생각하는 중이에요<span class="pl-dots"><i></i><i></i><i></i></span>` : `<b>${esc(p.name)}</b>님이 ${esc(st)}`) : "");
+    const amHost = v.hostId === S.meId;
+    const endless = isEndless(v);
+    const canSkip = !endless || amHost;
+    let off = "";
+    if (offline) {
+      const autoBtn = (amHost || endless) && typeof (S.api || {}).setAuto === "function" ? btn("autoFor", "🤖 AI에게 맡기기", { arg: p.id + ":1", cls: "pl-btn-xs pl-btn-gold" }) : "";
+      const skipBtn = canSkip ? btn("skipTurn", esc(terms().skipTurn || "차례 건너뛰기"), { cls: "pl-btn-xs pl-btn-ghost" }) : "";
+      off = `<div class="pl-offline">📡 ${esc(p.name)}님의 연결이 끊겼어요. ${endless ? (amHost ? "AI에게 맡기거나 1분 뒤 차례를 건너뛸 수 있어요." : "5분 넘게 돌아오지 않으면 AI에게 맡길 수 있어요.") : "1분 넘게 돌아오지 않으면 차례를 건너뛸 수 있어요."}<div class="pl-offline-btns">${autoBtn}${skipBtn}</div></div>`;
+    }
+    return `<div class="pl-panel pl-panel-wait${bot ? " is-bot" : ""}">
       <div class="pl-wait-line">${avatar(p, offline ? "" : "is-pulse")}<span>${line}</span></div>
-      ${offline ? `<div class="pl-offline">📡 ${esc(p.name)}님의 연결이 끊겼어요. 1분 넘게 돌아오지 않으면 차례를 건너뛸 수 있어요.${btn("skipTurn", esc(terms().skipTurn || "차례 건너뛰기"), { cls: "pl-btn-xs pl-btn-ghost" })}</div>` : ""}
+      ${off}
       <div class="pl-panel-hint">기다리는 동안 땅을 살펴보거나 🤝 거래를 제안해 보세요</div></div>`;
+  }
+  // receiving a mortgaged square (trade or bankruptcy): lift it now, or pay the 10% fee and keep it mortgaged
+  function feePanelHTML(fees) {
+    const f = fees[0];
+    return `<div class="pl-panel pl-panel-fee">
+      <div class="pl-panel-title">🏷️ 저당 잡힌 땅을 받았어요</div>
+      <div class="pl-panel-hint">${esc(sqName(f.square))}${fees.length > 1 ? ` 외 ${fees.length - 1}곳` : ""} · 바로 풀지, 수수료만 낼지 정해야 다음으로 넘어가요</div>
+      ${btn("feeOpen", "정하기", { arg: f.square, cls: "pl-btn-gold pl-btn-lg" })}</div>`;
+  }
+  function mortOf(i) { const q = SQ(i) || {}; return q.mortgage != null ? q.mortgage : Math.floor((q.price || 0) / 2); }
+  function unmortCost(i) { return Math.ceil(mortOf(i) * ((BD().RULES || {}).unmortgageRate || 1.1)); }
+  function feeModalHTML(f, left) {
+    const me = P(S.meId) || { cash: 0 };
+    const lift = f.liftCost != null ? f.liftCost : unmortCost(f.square);
+    const fee = f.fee != null ? f.fee : Math.ceil(mortOf(f.square) * 0.1);
+    const whyLift = me.cash < lift ? `달란트가 ${fmt(lift - me.cash)} 부족해요` : null;
+    return `<div class="pl-modal-title">🏷️ 저당 잡힌 땅이 왔어요</div>
+      <div class="pl-fee-sq" style="--c:${sqColor(f.square)}"><i></i><b>${esc(sqName(f.square))}</b><span class="pl-tag red">저당 중</span></div>
+      <div class="pl-modal-text">저당 잡힌 땅을 받으면 바로 저당을 풀거나, 10% 수수료만 내고 그대로 둘 수 있어요.${left > 1 ? `<br><small>정할 땅이 ${left}곳 남았어요</small>` : ""}</div>
+      <div class="pl-fee-opts">
+        ${btn("feeLift", `<b>지금 저당 풀기</b><small>${fmt(lift)}${cur()} 내고 바로 통행료를 받아요</small>`, { arg: f.square, cls: "pl-btn-gold pl-fee-b", why: whyLift })}
+        ${btn("feeKeep", `<b>수수료만 내기</b><small>${fmt(fee)}${cur()} · 나중에 풀 땐 ${fmt(lift)}${cur()}</small>`, { arg: f.square, cls: "pl-btn-night pl-fee-b" })}
+      </div>
+      <p class="pl-fee-cash">내 달란트 ${fmt(me.cash)}${cur()}</p>`;
+  }
+  function checkFees() {
+    const c = ctx();
+    if (!c.playing || c.paused || S.playing) return;
+    const fees = c.fees;
+    if (S.modal && S.modal.feeSquare != null) {
+      const still = fees.find((f) => f.square === S.modal.feeSquare);
+      if (!still) closeModal(); else { const body = S.modal.el.querySelector(".pl-modal"); if (body) setHTML(body, feeModalHTML(still, fees.length)); }
+      return;
+    }
+    if (S.modal || !fees.length) return;
+    const f = fees.find((x) => !S.feeSeen.has(x.square));
+    if (!f) return;
+    S.feeSeen.add(f.square);
+    openFee(f.square);
+  }
+  function openFee(sq) {
+    const fees = myFees();
+    const f = fees.find((x) => String(x.square) === String(sq)) || fees[0];
+    if (!f) return;
+    openModal(feeModalHTML(f, fees.length), { feeSquare: f.square, cls: "pl-modal-fee", noBackClose: true });
   }
   function buyHTML(v, me) {
     const pb = v.pendingBuy || {};
@@ -1093,6 +1398,8 @@
     const passed = (a.passed || []).includes(S.meId);
     const top = a.highBidderId === S.meId;
     const hb = a.highBid || 0;
+    const minBid = Math.max(10, hb + 1);
+    const queue = Number(v.auctionQueue || 0);
     const quick = [10, 50, 100].map((d) => {
       const amt = hb + d;
       return btn("bid", `+${d}<small>${fmt(amt)}</small>`, { arg: amt, cls: "pl-btn-night pl-btn-bid", why: amt > me.cash ? "달란트가 부족해요" : top ? "이미 최고 입찰자예요" : null });
@@ -1102,9 +1409,10 @@
       <div class="pl-auc-top"><span class="pl-auc-sw" style="--c:${sqColor(a.square)}"></span><div><div class="pl-auc-label">경매 중</div><div class="pl-auc-name" data-act="sq" data-arg="${a.square}">${esc(sqName(a.square))} <small>정가 ${fmt(SQ(a.square).price)}${cur()}</small></div></div></div>
       <div class="pl-auc-bid"><div class="pl-auc-amt">${fmt(hb)}<small>${cur()}</small></div><div class="pl-auc-who">${bidder ? `${avatar(bidder)} ${esc(bidder.name)}${bidder.id === S.meId ? " (나)" : ""}` : "아직 입찰이 없어요"}</div></div>
       ${a.endsAt ? `<div class="pl-countdown" data-ends="${a.endsAt}"><i></i><span></span></div>` : ""}
+      ${queue > 0 ? `<div class="pl-auc-queue"><span>${Array.from({ length: Math.min(queue, 6) }, () => "<i></i>").join("")}</span>이 경매 다음에 ${queue}곳이 더 경매를 기다려요</div>` : ""}
       ${!live ? `<div class="pl-panel-hint">관전 중이에요</div>` : passed ? `<div class="pl-auc-note">이번 경매는 포기했어요. 결과를 기다리는 중…</div>` : `
         <div class="pl-auc-quick">${quick}</div>
-        <div class="pl-auc-custom"><input class="pl-input" type="number" inputmode="numeric" min="${hb + 10}" step="10" data-keep="bid" placeholder="직접 입력 (${fmt(hb + 10)} 이상)" aria-label="입찰 금액">
+        <div class="pl-auc-custom"><input class="pl-input" type="number" inputmode="numeric" min="${minBid}" step="1" data-keep="bid" placeholder="직접 입력 (${fmt(minBid)} 이상)" aria-label="입찰 금액">
           ${btn("bidCustom", esc(terms().bid || "입찰"), { cls: "pl-btn-gold", why: top ? "이미 최고 입찰자예요" : null })}${btn("passBid", esc(terms().passBid || "포기"), { cls: "pl-btn-ghost" })}</div>
         ${top ? `<div class="pl-auc-note gold">👑 지금 최고 입찰자예요!</div>` : ""}`}
       </div>`;
@@ -1112,12 +1420,19 @@
   function debtHTML(v, me) {
     const d = v.debt;
     const short = Math.max(0, d.amount - me.cash);
+    const endless = isEndless(v);
+    // 은혜의 탕감 only when even selling every building and mortgaging every square can't cover it (server decides)
+    const canRaise = raisable(S.meId);
+    const forgiveOk = endless && canRaise < d.amount;
+    const forgive = endless ? `<div class="pl-grace-box${forgiveOk ? " is-open" : ""}">
+        ${btn("forgive", `🕊️ 은혜의 탕감 받기`, { cls: forgiveOk ? "pl-btn-grace pl-btn-lg" : "pl-btn-ghost pl-btn-lg", why: forgiveOk ? null : short ? `건물을 팔고 저당을 잡으면 ${fmt(canRaise)}${cur()}까지 마련할 수 있어요. 먼저 마련해 보세요` : "갚을 수 있어요. 빚 갚기를 눌러 주세요" })}
+        <small>${forgiveOk ? `가진 것을 모두 드리면 모자란 ${fmt(d.amount - canRaise)}${cur()}를 은행이 대신 갚아 줘요. 땅은 저당 잡힌 채로 남고 게임은 계속돼요.` : "무제한 모드에서는 아무도 파산하지 않아요. 정말 갚을 길이 없을 때 은혜의 탕감을 받을 수 있어요."}</small></div>` : "";
     return `<div class="pl-panel pl-panel-debt">
       <div class="pl-debt-head"><div class="pl-panel-title">💸 갚아야 할 달란트</div><div class="pl-debt-amt">${fmt(d.amount)}<small>${cur()}</small></div>
         <div class="pl-panel-hint">${d.toId ? `${esc(nameOf(d.toId))}님에게` : "은행에"} · 지금 ${fmt(me.cash)}${cur()}${short ? ` · <b class="red">${fmt(short)}${cur()} 부족</b>` : " · 갚을 수 있어요!"}</div></div>
       <div class="pl-row2">${btn("assets", "💼 건물 팔기·저당", { cls: "pl-btn-night" })}${btn("trade", "🤝 거래로 마련", { cls: "pl-btn-night" })}</div>
       ${btn("payDebt", esc(terms().payDebt || "빚 갚기"), { cls: "pl-btn-gold pl-btn-lg", why: short ? "아직 달란트가 모자라요" : null })}
-      ${btn("bankrupt", esc(terms().bankrupt || "파산 선언"), { cls: "pl-btn-link danger" })}
+      ${endless ? forgive : btn("bankrupt", esc(terms().bankrupt || "파산 선언"), { cls: "pl-btn-link danger" })}
     </div>`;
   }
   // countdown ticker
@@ -1140,6 +1455,7 @@
   // =====================================================================
   function manageWhy(c) {
     if (!c.playing) return "게임 중에만 할 수 있어요";
+    if (c.paused) return "게임이 잠시 저장되어 있어요";
     if (c.auction) return "경매 중에는 잠시 기다려 주세요";
     if (c.inDebt) return null;
     if (c.otherDebt) return "다른 사람이 빚을 정리하는 중이에요";
@@ -1167,8 +1483,10 @@
       const even = !c.v.settings || c.v.settings.evenBuild !== false;
       const cost = g.build || 0;
       const sellBack = Math.floor(cost * ((BD().RULES || {}).sellRate || 0.5));
+      const sup = c.v.supply;
+      const noStock = sup && lv < 5 ? (lv >= 4 ? (sup.hotel <= 0 ? "은행에 남은 성전이 없어요. 누군가 팔 때까지 기다려요" : null) : (sup.house <= 0 ? "은행에 남은 기도처가 없어요. 누군가 팔 때까지 기다려요" : null)) : null;
       out.build = { cost, label: lv >= 4 ? (terms().buildHotel || "성전 세우기") : (terms().build || "기도처 세우기"),
-        why: base || (c.inDebt ? "빚을 갚는 중에는 지을 수 없어요" : !all ? "같은 색 땅을 모두 가져야 지을 수 있어요" : anyMort ? "같은 색 땅에 저당 잡힌 곳이 있어요" : lv >= 5 ? "이미 성전이 세워졌어요" : even && lv > minL ? "같은 색 땅에 고르게 지어야 해요" : c.me.cash < cost ? "달란트가 부족해요" : null) };
+        why: base || (c.inDebt ? "빚을 갚는 중에는 지을 수 없어요" : c.fees.length ? "받은 저당 땅을 먼저 정해 주세요" : !all ? "같은 색 땅을 모두 가져야 지을 수 있어요" : anyMort ? "같은 색 땅에 저당 잡힌 곳이 있어요" : lv >= 5 ? "이미 성전이 세워졌어요" : even && lv > minL ? "같은 색 땅에 고르게 지어야 해요" : noStock || (c.me.cash < cost ? "달란트가 부족해요" : null)) };
       out.sell = { gain: sellBack, why: (c.inDebt ? null : base) || (lv <= 0 ? "팔 건물이 없어요" : even && lv < maxL ? "같은 색 땅에서 고르게 팔아야 해요" : null) };
       out.hasBuild = true;
       if (!st.mortgaged) out.mortgage = { gain: mort, why: base || (lvls.some((l) => l > 0) ? "같은 색 땅의 건물을 먼저 팔아야 해요" : null) };
@@ -1316,12 +1634,17 @@
       const list = ownedBy(pid);
       const amHost = v.hostId === S.meId;
       const meP = P(S.meId);
-      return `<div class="pl-pl-head" style="--pc:${p.color}">${avatar(p, "is-big")}<div><h2 class="pl-sheet-title">${esc(p.name)}${isMe(pid) ? " (나)" : ""}${pid === v.hostId ? " 👑" : ""}</h2>
-          <div class="pl-muted">${esc(((BD().TOKENS || {})[p.tokenKey] || {}).name || "")} · ${p.online === false ? "연결 끊김" : "접속 중"}${p.bankrupt ? " · 파산" : ""}${p.inWilderness ? " · 광야" : ""}</div></div></div>
+      const endless = isEndless(v);
+      const status = p.isBot ? "AI 순례자" : p.online === false ? "연결 끊김" : "접속 중";
+      const canAuto = v.phase === "playing" && !p.bankrupt && !p.isBot && typeof (S.api || {}).setAuto === "function" && (isMe(pid) || amHost || (endless && p.online === false));
+      return `<div class="pl-pl-head" style="--pc:${p.color}">${avatar(p, "is-big")}<div><h2 class="pl-sheet-title">${esc(p.name)}${isMe(pid) ? " (나)" : ""}${pid === v.hostId ? " 👑" : ""}${p.isBot ? ` <span class="pl-bot-chip">${botImg("pl-bot-img sm")} AI</span>` : ""}</h2>
+          <div class="pl-muted">${esc(((BD().TOKENS || {})[p.tokenKey] || {}).name || "")} · ${status}${p.auto && !p.isBot ? " · 자동 진행" : ""}${p.bankrupt ? (endless ? " · 나감" : " · 파산") : ""}${p.inWilderness ? " · 광야" : ""}</div></div></div>
         <div class="pl-asset-sum"><div><small>달란트</small><b>${fmt(p.cash)}${cur()}</b></div><div><small>총자산</small><b>${fmt(netWorth(pid))}${cur()}</b></div><div><small>구원의 손길</small><b>${p.freeCards || 0}장</b></div></div>
+        ${p.forgiven > 0 ? `<div class="pl-forgiven">🕊️ 은혜의 탕감으로 은행이 대신 갚아 준 달란트 <b>${fmt(p.forgiven)}${cur()}</b></div>` : ""}
         <div class="pl-chips">${list.length ? list.map((i) => `<button type="button" class="pl-sqchip${v.squares[i].mortgaged ? " is-mort" : ""}" style="--c:${sqColor(i)}" data-act="sq" data-arg="${i}">${esc(sqName(i))}${v.squares[i].level ? ` <small>${v.squares[i].level >= 5 ? "⛪" : "🏠" + v.squares[i].level}</small>` : ""}</button>`).join("") : '<span class="pl-muted">가진 땅이 없어요</span>'}</div>
         <div class="pl-acts">
           ${!isMe(pid) && v.phase === "playing" && !p.bankrupt && meP && !meP.bankrupt ? btn("tradeWith", "🤝 거래 제안하기", { arg: pid, cls: "pl-btn-gold" }) : ""}
+          ${canAuto ? btn(isMe(pid) ? "autoMe" : "autoFor", p.auto ? "🙋 직접 하기로 돌리기" : "🤖 AI에게 맡기기", { arg: isMe(pid) ? (p.auto ? "0" : "1") : pid + ":" + (p.auto ? "0" : "1"), cls: "pl-btn-night" }) : ""}
           ${amHost && !isMe(pid) && v.phase === "playing" && !p.bankrupt ? btn("kick", "내보내기", { arg: pid, cls: "pl-btn-ghost danger" }) : ""}
         </div>`;
     },
@@ -1355,8 +1678,11 @@
         </div>`;
       };
       const empty = !d.give.squares.length && !d.get.squares.length && !d.give.money && !d.get.money && !d.give.cards && !d.get.cards;
+      const mortIn = d.get.squares.filter((i) => v.squares[i] && v.squares[i].mortgaged);
+      const fees = myFees(v);
       html += `<div class="pl-tgrid">${side("내가 줄 것", "give", me)}${side(`${esc(them.name)}님이 줄 것`, "get", them)}</div>
-        ${btn("sendTrade", `${esc(terms().proposeTrade || "거래 제안")} 보내기`, { cls: "pl-btn-gold pl-btn-lg", why: empty ? "주고받을 것을 골라 주세요" : v.auction ? "경매가 끝난 뒤에 보낼 수 있어요" : outgoing.length >= 3 ? "보낸 제안은 3개까지예요" : null })}`;
+        ${mortIn.length ? `<p class="pl-why">🏷️ 저당 잡힌 땅(${mortIn.map((i) => esc(sqName(i))).join(", ")})을 받으면 바로 풀거나 10% 수수료를 내야 해요</p>` : ""}
+        ${btn("sendTrade", `${esc(terms().proposeTrade || "거래 제안")} 보내기`, { cls: "pl-btn-gold pl-btn-lg", why: empty ? "주고받을 것을 골라 주세요" : v.paused ? "게임이 잠시 저장되어 있어요" : v.auction ? "경매가 끝난 뒤에 보낼 수 있어요" : fees.length ? "받은 저당 땅을 먼저 정해 주세요" : outgoing.length >= 3 ? "보낸 제안은 3개까지예요" : null })}`;
       return html;
     },
     log() {
@@ -1367,11 +1693,21 @@
       const amHost = v && v.hostId === S.meId;
       const host = v && P(v.hostId);
       const canClaim = v && !amHost && host && host.online === false && v.phase !== "lobby";
-      return `<h2 class="pl-sheet-title">메뉴</h2><div class="pl-menu">
+      const me = v && P(S.meId);
+      const playing = v && v.phase === "playing";
+      const has = (k) => typeof (S.api || {})[k] === "function";
+      const pin = v && v.myPin != null && v.myPin !== "" ? String(v.myPin) : "";
+      return `<h2 class="pl-sheet-title">메뉴</h2>
+        ${pin ? `<div class="pl-pin-card"><div class="pl-pin-l"><small>내 PIN</small><b>${pin.split("").map((c) => `<i>${esc(c)}</i>`).join("")}</b></div><p>다른 폰으로 이어하려면 이 번호가 필요해요. 방 코드 <b>${esc(v.code)}</b>와 내 이름 <b>${esc(me ? me.name : "")}</b>도 함께 기억해 두세요.</p></div>` : ""}
+        <div class="pl-menu">
         <button type="button" class="pl-mi" data-act="rules">📖 <span>게임 방법</span></button>
         <button type="button" class="pl-mi" data-act="sound">${S.sound ? "🔊" : "🔇"} <span>소리 ${S.sound ? "끄기" : "켜기"}</span><em>${S.sound ? "켜짐" : "꺼짐"}</em></button>
+        <button type="button" class="pl-mi" data-act="zoom">🔍 <span>판 ${S.zoom ? "전체 보기" : "크게 보기"}</span><em>${S.zoom ? "확대 중" : "말을 따라 움직여요"}</em></button>
+        ${playing && me && !me.bankrupt && !me.isBot && has("setAuto") ? `<button type="button" class="pl-mi" data-act="autoMe" data-arg="${me.auto ? "0" : "1"}">🤖 <span>자동 진행 ${me.auto ? "끄기" : "켜기"}</span><em>${me.auto ? "AI가 대신하는 중" : "자리를 비울 때 AI가 대신해요"}</em></button>` : ""}
         ${v ? `<button type="button" class="pl-mi" data-act="share">🔗 <span>방 코드 공유</span><em>${esc(v.code)}</em></button>` : ""}
-        ${amHost && v.phase === "playing" ? `<button type="button" class="pl-mi danger" data-act="endGame">🏁 <span>${esc(terms().endGame || "게임 끝내기")}</span><em>지금 총자산으로 순위를 정해요</em></button>` : ""}
+        ${amHost && playing && !v.paused && has("pause") ? `<button type="button" class="pl-mi" data-act="pause">💾 <span>저장하고 잠시 멈추기</span><em>나중에 이어 해요</em></button>` : ""}
+        ${amHost && playing && v.paused && has("resume") ? `<button type="button" class="pl-mi" data-act="resume">▶️ <span>다시 시작하기</span><em>저장된 게임</em></button>` : ""}
+        ${amHost && playing ? `<button type="button" class="pl-mi danger" data-act="endGame">🏁 <span>${esc(terms().endGame || "게임 끝내기")}</span><em>지금 총자산으로 순위를 정해요</em></button>` : ""}
         ${canClaim ? `<button type="button" class="pl-mi" data-act="claimHost">👑 <span>${esc(terms().claimHost || "방장 맡기")}</span><em>방장의 연결이 끊겼어요</em></button>` : ""}
         <button type="button" class="pl-mi danger" data-act="leave">🚪 <span>${esc(terms().leave || "나가기")}</span></button>
       </div>`;
@@ -1487,6 +1823,39 @@
   }
 
   // =====================================================================
+  // PAUSED (host saved the game) — calm overlay for everyone
+  // =====================================================================
+  function showPaused(v) {
+    const host = document.getElementById("pl-pause");
+    if (!host) return;
+    const on = !!(v && v.phase === "playing" && v.paused);
+    const pin = v && v.myPin != null && v.myPin !== "" ? String(v.myPin) : "";
+    const amHost = v && v.hostId === S.meId;
+    const key = on ? [v.code, v.paused.at, amHost, pin, S.busy === "resume"].join("|") : "";
+    if (key === S.pausedKey) return;
+    S.pausedKey = key;
+    S.root.classList.toggle("pl-is-paused", on);
+    if (!on) { host.innerHTML = ""; return; }
+    const byId = v.paused.by || v.hostId;
+    const by = isMe(byId) ? "내가" : `${nameOf(byId)}님이`;
+    host.innerHTML = `<div class="pl-paused" role="dialog" aria-modal="true" aria-label="게임 저장됨">
+      <div class="pl-paused-card">
+        <div class="pl-paused-lamp" aria-hidden="true"><span></span></div>
+        <div class="pl-paused-kicker">잠시 쉬어 가요</div>
+        <h2 class="pl-paused-title">게임이 저장되었어요</h2>
+        <p class="pl-paused-text">방 코드 <b>${esc(v.code)}</b>로 언제든 다시 들어와 이어할 수 있어요</p>
+        <div class="pl-code-big is-small">${String(v.code || "").split("").map((c) => `<span>${esc(c)}</span>`).join("")}</div>
+        ${pin ? `<p class="pl-paused-pin">다른 폰에서 이어할 땐 내 이름과 PIN <b>${esc(pin)}</b>이 필요해요</p>` : ""}
+        <p class="pl-paused-by">${esc(by)} ${esc(relTime(v.paused.at))}에 저장했어요</p>
+        <div class="pl-paused-btns">
+          ${amHost ? btn("resume", "▶️ 다시 시작하기", { cls: "pl-btn-gold pl-btn-lg" }) : `<p class="pl-muted">방장이 다시 시작하면 바로 이어서 해요</p>`}
+          <div class="pl-row2">${btn("share", "🔗 코드 보내기", { cls: "pl-btn-ghost" })}${btn("home", "처음 화면으로", { cls: "pl-btn-ghost" })}</div>
+        </div>
+        <p class="pl-paused-verse">“수고하고 무거운 짐 진 자들아 다 내게로 오라 내가 너희를 쉬게 하리라” <small>마 11:28</small></p>
+      </div></div>`;
+  }
+
+  // =====================================================================
   // END
   // =====================================================================
   function showEnd(v) {
@@ -1542,9 +1911,80 @@
       if (!n) return;
       const c = (document.getElementById("pl-code") || {}).value || "";
       if (c.length !== 5) { toast("방 코드 다섯 글자를 넣어 주세요"); const e = document.getElementById("pl-code"); if (e) e.focus(); return; }
-      run("join", () => api("join", c.toUpperCase(), n, S.homeToken));
+      const pinEl = document.getElementById("pl-pin");
+      const pin = pinEl && !pinEl.closest("[hidden]") ? pinEl.value.trim() : "";
+      if (pin && !/^\d{4}$/.test(pin)) { toast("PIN은 숫자 4자리예요"); pinEl.focus(); return; }
+      run("join", () => (pin ? api("join", c.toUpperCase(), n, S.homeToken, pin) : api("join", c.toUpperCase(), n, S.homeToken)));
     },
-    resume() { run("resume", () => api("resume")); },
+    resumeLast() { run("resumeLast", () => api("resume")); },
+    pinReveal() {
+      const row = document.getElementById("pl-pin-row");
+      const link = document.getElementById("pl-pin-link");
+      if (!row) return;
+      row.hidden = !row.hidden;
+      if (link) link.textContent = row.hidden ? "다른 폰에서 하던 게임이 있나요? PIN으로 이어하기" : "PIN 없이 참가하기";
+      if (!row.hidden) setTimeout(() => { const i = document.getElementById("pl-pin"); if (i) i.focus(); }, 50);
+    },
+    resumeGame(code) {
+      const g = (S.saved || []).find((x) => x.code === code) || { code, name: ls.get(LSK.name, "") };
+      run("resumeGame:" + code, async () => {
+        const r = await api("resumeGame", code);
+        if (r && r.ok === false && r.error && /PIN|핀|기기|폰|번호|토큰|token|device/i.test(r.error)) pinPrompt(code, g.name, r.error);
+        else if (r && r.ok === false) loadSaved();
+        return r;
+      });
+    },
+    pinJoin(a) {
+      const k = String(a).indexOf(":");
+      const code = k >= 0 ? a.slice(0, k) : a, name = k >= 0 ? a.slice(k + 1) : ls.get(LSK.name, "");
+      const inp = document.getElementById("pl-pin-m");
+      const pin = inp ? inp.value.trim() : "";
+      if (!/^\d{4}$/.test(pin)) { toast("PIN 숫자 4자리를 적어 주세요"); if (inp) inp.focus(); return; }
+      run("pinJoin:" + a, async () => {
+        const r = await api("join", code, name, S.homeToken, pin);
+        if (r && r.ok !== false) closeModal(true);
+        else if (inp) { inp.value = ""; inp.focus(); }
+        return r;
+      });
+    },
+    addBot() { run("addBot", () => api("addBot")); },
+    autoMe(a) {
+      const on = a === "1";
+      S.selfToast = "auto";
+      sheetClose();
+      run("autoMe", () => api("setAuto", on)).then((r) => { if (r && r.ok !== false) toast(on ? "자동 진행을 켰어요. AI가 대신 진행해요 🤖" : "자동 진행을 껐어요. 이제 직접 해요"); });
+    },
+    autoFor(a) {
+      const [id, v] = String(a).split(":");
+      sheetClose();
+      run("autoFor:" + a, () => api("setAuto", v === "1", id));
+    },
+    async pause() {
+      if (!(await confirmBox("게임을 저장하고 멈출까요?", "모두의 화면이 멈추고, 방 코드로 언제든 다시 들어와 이어할 수 있어요.", "저장하기"))) return;
+      sheetClose();
+      S.selfToast = "pause";
+      run("pause", () => api("pause"));
+    },
+    resume() { sheetClose(); S.selfToast = "resume"; run("resume", () => api("resume")).then(() => { S.pausedKey = ""; if (S.view) showPaused(S.view); }); },
+    feeOpen(a) { openFee(a); },
+    feeLift(a) { run("feeLift:" + a, () => api("mortgageFee", Number(a), true)); },
+    feeKeep(a) { run("feeKeep:" + a, () => api("mortgageFee", Number(a), false)); },
+    async forgive() {
+      const d = S.view && S.view.debt;
+      if (!d) return;
+      if (await confirmBox("은혜의 탕감을 받을까요?", `건물을 모두 팔고 땅을 모두 저당 잡혀 가진 것을 ${d.toId ? nameOf(d.toId) + "님에게" : "은행에"} 드려요. 모자란 만큼은 은행이 대신 갚아 줘요. 땅은 그대로 내 것으로 남고 게임은 계속돼요.`, "탕감 받기")) run("forgive", () => api("forgive"));
+    },
+    zoom() {
+      S.zoom = !S.zoom;
+      ls.set(LSK.zoom, S.zoom ? "1" : "0");
+      const g = S.stage && S.stage.querySelector(".pl-game");
+      if (g) g.classList.toggle("is-zoom", S.zoom);
+      S.root.querySelectorAll(".pl-zoom-b").forEach((b) => { b.classList.toggle("is-on", S.zoom); b.setAttribute("aria-pressed", String(S.zoom)); b.innerHTML = `<span>${S.zoom ? "⤡" : "🔍"}</span><b>${S.zoom ? "전체" : "확대"}</b>`; });
+      camStop();
+      if (S.viewEl && !S.zoom) { S.viewEl.scrollLeft = 0; S.viewEl.scrollTop = 0; }
+      requestAnimationFrame(() => { layoutTokens(true); camJump(S.disp.turnId || S.meId); });
+      refreshSheet();
+    },
     rules() { sheetOpen("rules"); },
     share() { shareRoom(); },
     async copyCode() { const v = S.view; if (v) toast((await copyText(v.code)) ? `방 코드 ${v.code}를 복사했어요` : v.code); },
@@ -1555,7 +1995,10 @@
       const p = P(a);
       if (!p) return;
       const inGame = S.view && S.view.phase === "playing";
-      if (await confirmBox(`${p.name}님을 내보낼까요?`, inGame ? "게임 중에 내보내면 그 사람은 파산 처리되고 땅은 은행으로 돌아가요." : "대기실에서 내보내요. 다시 코드로 들어올 수 있어요.", "내보내기", true)) {
+      const msg = !inGame ? (p.isBot ? "AI 순례자를 빼요." : "대기실에서 내보내요. 다시 코드로 들어올 수 있어요.")
+        : isEndless() ? "그 사람의 땅은 은행으로 돌아가고 순서에서 빠져요."
+        : S.view.settings && S.view.settings.auction ? "게임 중에 내보내면 그 사람은 파산 처리되고 땅은 차례로 경매에 올라가요." : "게임 중에 내보내면 그 사람은 파산 처리되고 땅은 은행으로 돌아가요.";
+      if (await confirmBox(`${p.name}님을 ${p.isBot && !inGame ? "뺄까요?" : "내보낼까요?"}`, msg, p.isBot && !inGame ? "빼기" : "내보내기", true)) {
         sheetClose();
         run("kick:" + a, () => api("kick", a));
       }
@@ -1563,7 +2006,7 @@
     async leave() {
       const v = S.view;
       if (v && v.phase === "playing") {
-        if (!(await confirmBox("게임에서 나갈까요?", "이 기기에서 방을 떠나요. 같은 기기에서 방 코드를 넣으면 다시 들어올 수 있어요.", "나가기", true))) return;
+        if (!(await confirmBox("게임에서 나갈까요?", "이 기기에서 방을 떠나요. 처음 화면의 ‘이어하기’로 다시 들어오거나, 다른 폰에서는 메뉴의 PIN으로 이어할 수 있어요.", "나가기", true))) return;
       }
       sheetClose();
       run("leave", () => api("leave"));
@@ -1571,7 +2014,8 @@
     home() { sheetClose(); run("home", () => api("home")); },
     setting(a, el) {
       const raw = el.dataset.val;
-      const val = a === "roundLimit" ? Number(raw) : raw === "1";
+      const val = a === "roundLimit" ? Number(raw) : a === "mode" ? raw : raw === "1";
+      if (a === "mode" && S.view && S.view.settings && S.view.settings.mode === raw) return;
       run("setting", () => api("settings", { [a]: val }));
     },
     money(a) {
@@ -1592,7 +2036,8 @@
       const n = Math.floor(Number(inp && inp.value));
       const a = S.view && S.view.auction;
       if (!n || !a) { toast("입찰 금액을 적어 주세요"); return; }
-      if (n <= (a.highBid || 0)) { toast(`${fmt((a.highBid || 0) + 10)} 이상 불러 주세요`); return; }
+      const min = Math.max(10, (a.highBid || 0) + 1);
+      if (n < min) { toast(`${fmt(min)} 이상 불러 주세요`); return; }
       run("bidCustom", () => api("bid", n)).then((r) => { if (r && r.ok && inp) inp.value = ""; });
     },
     passBid() { run("passBid", () => api("passBid")); },
@@ -1601,7 +2046,8 @@
     payDebt() { run("payDebt", () => api("payDebt")); },
     async bankrupt() {
       const d = S.view && S.view.debt;
-      if (await confirmBox("정말 파산할까요?", d && d.toId ? `가진 달란트와 땅이 모두 ${nameOf(d.toId)}님에게 넘어가고 게임에서 빠지게 돼요. 되돌릴 수 없어요.` : "가진 땅은 모두 은행으로 돌아가고 게임에서 빠지게 돼요. 되돌릴 수 없어요.", "파산 선언", true)) run("bankrupt", () => api("bankrupt"));
+      const auc = S.view && S.view.settings && S.view.settings.auction;
+      if (await confirmBox("정말 파산할까요?", d && d.toId ? `가진 달란트와 땅이 모두 ${nameOf(d.toId)}님에게 넘어가고 게임에서 빠지게 돼요. 되돌릴 수 없어요.` : `가진 땅은 ${auc ? "하나씩 경매에 올라가고" : "모두 은행으로 돌아가고"} 게임에서 빠지게 돼요. 되돌릴 수 없어요.`, "파산 선언", true)) run("bankrupt", () => api("bankrupt"));
     },
     endTurn() { run("endTurn", () => api("endTurn")); },
     skipTurn() { run("skipTurn", () => api("skipTurn")); },
@@ -1695,6 +2141,10 @@
       const v = el.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 5);
       if (v !== el.value) el.value = v;
     },
+    pin(el) {
+      const v = el.value.replace(/\D/g, "").slice(0, 4);
+      if (v !== el.value) el.value = v;
+    },
     tradeMoney(el) {
       const d = S.tradeDraft;
       if (!d) return;
@@ -1715,7 +2165,7 @@
     const f = ACT[act];
     if (!f) return;
     e.preventDefault();
-    if (S.busy && t.dataset.bk && !["closeSheet", "modalOk", "modalCancel", "sq", "player", "closePop"].includes(act)) return;
+    if (S.busy && t.dataset.bk && !["closeSheet", "modalOk", "modalCancel", "sq", "player", "closePop", "zoom"].includes(act)) return;
     try { f(t.dataset.arg, t, e); } catch (err) { console.warn(err); }
   }
   function onKey(e) {
@@ -1723,11 +2173,23 @@
     if (e.key === "Enter" && e.target && e.target.id === "pl-code") ACT.join();
     if (e.key === "Enter" && e.target && e.target.id === "pl-name") { const c = document.getElementById("pl-code"); if (c && c.value.length === 5) ACT.join(); else e.target.blur(); }
     if (e.key === "Enter" && e.target && e.target.dataset && e.target.dataset.keep === "bid") ACT.bidCustom();
+    if (e.key === "Enter" && e.target && e.target.id === "pl-pin-m") { const b = S.root.querySelector('[data-act="pinJoin"]'); if (b) ACT.pinJoin(b.dataset.arg); }
+    if (e.key === "Enter" && e.target && e.target.id === "pl-pin") ACT.join();
   }
 
   // =====================================================================
   // PUBLIC
   // =====================================================================
+  // does a bot (or auto-played seat) have to act now? (turn, auction, debt, mortgage-fee choice, trade answer)
+  function botMustAct(v) {
+    if (!v || v.phase !== "playing" || v.paused) return false;
+    const auto = (id) => isAuto((v.players || []).find((p) => p.id === id));
+    if (v.debt) return auto(v.debt.playerId);
+    if ((v.mortgageFees || []).some((f) => auto(f.playerId))) return true;
+    if (v.auction) return (v.players || []).some((p) => isAuto(p) && !(v.auction.passed || []).includes(p.id) && v.auction.highBidderId !== p.id);
+    if ((v.trades || []).some((t) => auto(t.toId))) return true;
+    return !!(v.turn && auto(v.turn.playerId));
+  }
   function resetRoom() {
     S.queue = [];
     S.playing = false;
@@ -1739,6 +2201,11 @@
     S.tradeDraft = null;
     S.endKey = "";
     S.lastTurnChip = null;
+    S.feeSeen = new Set();
+    S.landed = null;
+    S.pausedKey = "";
+    camStop();
+    if (S.root) S.root.classList.remove("pl-is-paused");
     if (S.root) S.root.classList.remove("pl-animating");
   }
   function render(view, opts) {
@@ -1777,6 +2244,8 @@
     if (view.phase === "lobby") {
       S.queue = [];
       S.playing = false;
+      // small toasts for lobby news (AI joined, someone came back on another phone)
+      if (!fresh && S.screen === "lobby") (view.events || []).filter((e) => e.id > S.lastSeen && ["addBot", "rejoin"].includes(e.type)).forEach((e) => { addLog(e); toastEv(e); });
       S.lastSeen = Math.max(-1, maxEventId(view));
       showLobby(view);
       if (S.sheet && S.sheet.kind !== "rules") sheetClose();
@@ -1798,6 +2267,7 @@
     checkEmotes(view, false);
     updateHeader();
     updatePanel();
+    if (!view.paused || !S.playing) showPaused(view);
     if (!S.playing) {
       if (S.queue.length) pump();
       else finishQueue();
@@ -1814,6 +2284,7 @@
     root.innerHTML = `<div class="pl-bg" aria-hidden="true"></div><div class="pl-stage-host"></div>`;
     S.stage = root.querySelector(".pl-stage-host");
     S.sound = ls.get(LSK.sound, "0") === "1";
+    S.zoom = ls.get(LSK.zoom, "0") === "1";
     const f = fxFn("setSound");
     if (f) try { f(S.sound); } catch (e) { /* ignore */ }
     if (!S._bound) {
@@ -1824,6 +2295,12 @@
       let rz = 0;
       window.addEventListener("resize", () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { if (S.screen === "game" && !S.playing) layoutTokens(true); }); });
       setInterval(tick, 250);
+      // bots act on the server whenever anyone polls: poll faster while a bot/auto player must act
+      setInterval(() => {
+        const f = S.api && S.api.refreshFast;
+        if (typeof f !== "function" || document.hidden || !botMustAct(S.view)) return;
+        try { Promise.resolve(f()).catch(() => {}); } catch (e) { /* ignore */ }
+      }, 1000);
     }
   }
 

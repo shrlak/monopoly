@@ -9,6 +9,12 @@
 
   function load() { try { return JSON.parse(localStorage.getItem(LS) || "null"); } catch { return null; } }
   function store(s) { try { s ? localStorage.setItem(LS, JSON.stringify(s)) : localStorage.removeItem(LS); } catch {} }
+  // games this phone has played, newest first (max 10): {code, name, at, playerId, token}
+  const HIST = "pl.history" + (new URLSearchParams(location.search).get("slot") || "");
+  function history() { try { const h = JSON.parse(localStorage.getItem(HIST) || "[]"); return Array.isArray(h) ? h.filter((g) => g && g.code) : []; } catch { return []; } }
+  function setHistory(h) { try { localStorage.setItem(HIST, JSON.stringify(h.slice(0, 10))); } catch {} }
+  function remember(s) { if (s && s.code) setHistory([{ ...s, at: Date.now() }, ...history().filter((g) => g.code !== s.code)]); }
+  function forget(code) { setHistory(history().filter((g) => g.code !== code)); }
 
   // Server clock estimate, so every phone starts a scene transition at the same moment:
   // serverTime ≈ Date.now() + clockOffset. Keep the sample with the shortest round trip (least error).
@@ -101,6 +107,7 @@
     if (!j.ok) return j;
     session = { code: j.code, playerId: j.playerId, token: j.token, name };
     store(session);
+    remember(session);
     lastV = -1; lastView = null;
     subscribe();
     emit(j.view);
@@ -114,11 +121,30 @@
     get clockOffset() { return clockOffset; },
     onView(cb) { listeners.push(cb); },
     async create(name, tokenKey) { return enter(await call({ action: "create", name, tokenKey }), name); },
-    async join(code, name, tokenKey) {
+    async join(code, name, tokenKey, pin) {
+      code = String(code).toUpperCase();
       const prev = load();
-      const token = prev && prev.code === String(code).toUpperCase() ? prev.token : undefined;
-      return enter(await call({ action: "join", code, name, token, tokenKey }), name);
+      const h = history().find((g) => g.code === code);
+      const token = pin ? undefined : prev && prev.code === code ? prev.token : h ? h.token : undefined;
+      const body = { action: "join", code, name, token, tokenKey };
+      if (pin) body.pin = String(pin);
+      return enter(await call(body), name);
     },
+    // "이어하기": the games this phone played, for the home screen
+    savedGames() { return history().map((g) => ({ code: g.code, name: g.name, at: g.at })); },
+    async resumeGame(code) {
+      code = String(code).toUpperCase();
+      const g = history().find((x) => x.code === code);
+      if (!g) return { ok: false, error: "이 폰에 저장된 게임이 아니에요", errorEn: "Not a game saved on this phone" };
+      const j = await call({ action: "join", code, name: g.name, token: g.token });
+      if (!j.ok) {
+        if (!j.offline && /그런 방이 없어요/.test(j.error || "")) forget(code);
+        return j;
+      }
+      return enter(j, g.name);
+    },
+    // bots act on the server when anyone polls: the UI calls this every second while a bot must act
+    refreshFast() { return refresh(); },
     async resume() {
       const prev = load();
       if (!prev) return { ok: false };
@@ -131,7 +157,7 @@
       const j = await call({ action, code: session.code, playerId: session.playerId, token: session.token, ...params });
       if (j.view) emit(j.view);
       if (j.kicked) { drop(); listeners.forEach((cb) => cb(null, errorText(j))); }
-      if (action === "leave" && j.ok) { drop(); listeners.forEach((cb) => cb(null)); }
+      if (action === "leave" && j.ok) { forget(session && session.code); drop(); listeners.forEach((cb) => cb(null)); }
       return j;
     },
     refresh,

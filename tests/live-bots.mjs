@@ -1,8 +1,11 @@
 #!/usr/bin/env node
 // Plays full bot games against the LIVE promised-land function (real HTTP), to smoke-test a deploy.
 // Not part of `node --test`.
-//   node tests/live-bots.mjs --games 3 --players 4 [--seed 1] [--max-steps 4000] [--round-limit 10]
-//                            [--auction on|off] [--pot on|off] [--delay 0] [--url <fnUrl>] [--key <anon>] [--quiet]
+//   node tests/live-bots.mjs --games 3 --players 4 [--bots 0] [--mode classic|endless] [--seed 1] [--max-steps 4000]
+//     [--round-limit 10] [--auction on|off] [--pot on|off] [--even-build on|off] [--double-salary on|off]
+//     [--wilderness-rent on|off] [--start-money 1600] [--pause on|off] [--pin on|off] [--delay 0] [--url <fnUrl>] [--key <anon>] [--quiet]
+//   --bots N: N of the players are server AI seats (addBot); --pause: the host saves and resumes once mid-game;
+//   --pin: one player rejoins mid-game from a "new phone" with name + PIN (needs PIN support in the handler).
 // Reads fnUrl / anonKey from web/config.js (window.BACKEND) unless --url/--key are given.
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
@@ -16,7 +19,7 @@ const opt = (name, def) => {
   return v === undefined || v.startsWith("--") ? true : v;
 };
 if (opt("help", false)) {
-  console.log(readFileSync(new URL(import.meta.url)).toString().split("\n").slice(1, 6).join("\n"));
+  console.log(readFileSync(new URL(import.meta.url)).toString().split("\n").slice(1, 9).join("\n"));
   process.exit(0);
 }
 const GAMES = Number(opt("games", 3));
@@ -28,6 +31,15 @@ const onOff = (v, d) => (v === undefined ? d : v === true || v === "on" || v ===
 const AUCTION = onOff(opt("auction"), true);
 const POT = onOff(opt("pot"), false);
 const DELAY = Number(opt("delay", 0));
+const BOTS = Math.min(PLAYERS - 1, Math.max(0, Number(opt("bots", 0))));
+const MODE = opt("mode", "classic") === "endless" ? "endless" : "classic";
+const EVEN_BUILD = onOff(opt("even-build"), true);
+const DOUBLE_SALARY = onOff(opt("double-salary"), false);
+const WILDERNESS_RENT = onOff(opt("wilderness-rent"), true);
+const START_MONEY = Number(opt("start-money", 1600));
+const PAUSE = onOff(opt("pause"), false);
+const PIN = onOff(opt("pin"), false);
+const notes = [];
 const QUIET = !!opt("quiet", false);
 
 function readBackend() {
@@ -87,15 +99,19 @@ async function playGame(gi) {
   if (!host.ok) throw new Error("create failed: " + host.error);
   const code = host.code;
   const seats = [{ playerId: host.playerId, token: host.token, name: NAMES[0] }];
-  for (let k = 1; k < PLAYERS; k++) {
+  for (let k = 1; k < PLAYERS - BOTS; k++) {
     const j = await post({ action: "join", code, name: NAMES[k], tokenKey: TOKEN_KEYS[k] }, label);
     if (!j.ok) throw new Error(`join ${NAMES[k]} failed: ${j.error}`);
     seats.push({ playerId: j.playerId, token: j.token, name: NAMES[k] });
   }
   const byId = Object.fromEntries(seats.map((s) => [s.playerId, s]));
   const act = (s, action, extra = {}) => post({ action, code, playerId: s.playerId, token: s.token, ...extra }, label);
-  let r = await act(seats[0], "settings", { settings: { auction: AUCTION, pot: POT, roundLimit: ROUND_LIMIT } });
+  let r = await act(seats[0], "settings", { settings: { auction: AUCTION, pot: POT, roundLimit: ROUND_LIMIT, mode: MODE, evenBuild: EVEN_BUILD, doubleSalary: DOUBLE_SALARY, wildernessRent: WILDERNESS_RENT, startMoney: START_MONEY } });
   if (!r.ok) throw new Error("settings failed: " + r.error);
+  for (let k = 0; k < BOTS; k++) {
+    r = await act(seats[0], "addBot");
+    if (!r.ok) throw new Error("addBot failed: " + r.error);
+  }
   for (const s of seats.slice(1)) {
     r = await act(s, "ready", { ready: true });
     if (!r.ok) throw new Error("ready failed: " + r.error);
@@ -106,20 +122,45 @@ async function playGame(gi) {
   let view = r.view;
   let steps = 0;
   let stuck = 0;
+  let paused = false, pinDone = false;
   while (view && view.phase === "playing" && steps < MAX_STEPS) {
     steps++;
-    const mv = nextMove(view, rng, { chaos: 0.5, allowTimeouts: false });
+    if (PAUSE && !paused && steps === Math.min(40, Math.floor(MAX_STEPS / 8))) {
+      // save & resume: game actions are refused while saved, then everything continues
+      paused = true;
+      const p = await act(seats[0], "pause");
+      const refused = await act(seats[seats.length - 1], "roll");
+      await sleep(1500);
+      const q = await act(seats[0], "resume");
+      notes.push(`${label}: pause ${p.ok ? "ok" : p.error}; roll while saved ${refused.ok ? "ACCEPTED (bug)" : "refused"}; resume ${q.ok ? "ok" : q.error}`);
+      if (q.view) view = q.view;
+      continue;
+    }
+    if (PIN && !pinDone && seats.length > 1 && steps === Math.min(60, Math.floor(MAX_STEPS / 5))) {
+      pinDone = true;
+      const s = seats[1];
+      const me = await act(s, "state");
+      const j = await post({ action: "join", code, name: s.name, pin: me.view?.myPin, tokenKey: "new-phone" }, label);
+      if (j.ok && j.playerId === s.playerId && j.token !== s.token) {
+        const old = await act(s, "state");
+        s.token = j.token;
+        notes.push(`${label}: PIN rejoin ok (old token kicked: ${!!old.kicked})`);
+      } else notes.push(`${label}: PIN rejoin failed: ${j.error || "same token / other seat"}`);
+      continue;
+    }
+    const mv = nextMove(view, rng, { chaos: 0.5, allowTimeouts: false, pollerId: seats[0].playerId });
     let reply;
     if (!mv || mv.body.action === "state") {
-      // nothing to do (e.g. waiting for an auction clock): poll like a phone does
+      // nothing to do (auction clock, a server AI or auto-play seat thinking): poll like a phone does
       await sleep(mv?.advanceMs ? 1000 : 300);
       const s = seats[Math.floor(rng() * seats.length)];
       reply = await act(s, "state");
-      if (++stuck > 60) throw new Error("stuck: no move for 60 polls; stage " + view.turn?.stage);
+      if (++stuck > 150) throw new Error("stuck: no move for 150 polls; stage " + view.turn?.stage);
     } else {
       stuck = 0;
       const s = byId[mv.actorId];
-      reply = await act(s, mv.body.action, Object.fromEntries(Object.entries(mv.body).filter(([k]) => k !== "action")));
+      if (!s) throw new Error("move for a seat this script does not hold: " + mv.actorId);
+      reply = await act(s, mv.body.action, Object.fromEntries(Object.entries(mv.body).filter(([k]) => k !== "action" && !k.startsWith("_"))));
       if (!reply.ok && reply.kicked) throw new Error(`${s.name} was kicked: ${reply.error}`);
     }
     if (reply.view) view = reply.view;
@@ -143,7 +184,7 @@ async function playGame(gi) {
   };
 }
 
-console.log(`live bots → ${FN_URL}\ngames ${GAMES}, players ${PLAYERS}, seed ${SEED}, roundLimit ${ROUND_LIMIT}, auction ${AUCTION}, pot ${POT}`);
+console.log(`live bots → ${FN_URL}\ngames ${GAMES}, players ${PLAYERS} (AI ${BOTS}), mode ${MODE}, seed ${SEED}, roundLimit ${ROUND_LIMIT}, auction ${AUCTION}, pot ${POT}, evenBuild ${EVEN_BUILD}, doubleSalary ${DOUBLE_SALARY}, wildernessRent ${WILDERNESS_RENT}, startMoney ${START_MONEY}`);
 const results = [];
 for (let g = 0; g < GAMES; g++) {
   try {
@@ -170,6 +211,7 @@ for (const e of errors) {
 }
 console.log(`\nerrors ${errors.length}${errors.length ? "" : " (none)"}`);
 for (const [k, n] of Object.entries(errCount).sort((a, b) => b[1] - a[1]).slice(0, 30)) console.log(`  ${n}× ${k}`);
+for (const n of notes) console.log("note: " + n);
 const failed = results.filter((r) => r.failed).length;
 const hard = errors.filter((e) => e.status >= 500 || /network|bad json/.test(e.error || "")).length;
 console.log(`\nsummary: ${results.length - failed}/${results.length} games finished, ${hard} server/network errors`);

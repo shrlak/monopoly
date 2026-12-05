@@ -39,6 +39,18 @@
   background: radial-gradient(closest-side, rgba(10,8,20,.75), rgba(10,8,20,.35) 55%, rgba(10,8,20,0) 100%);
   will-change: transform, opacity;
 }
+.fx-die-contact {
+  position: absolute; left: 0; top: 0; border-radius: 22%;
+  background: radial-gradient(closest-side, rgba(8,6,14,.85), rgba(8,6,14,.5) 60%, rgba(8,6,14,0) 100%);
+  will-change: transform, opacity;
+}
+.fx-die-ghost { pointer-events: none; }
+.fx-ghost-face {
+  position: absolute; left: 0; top: 0; width: 100%; height: 100%; border-radius: 17%;
+  backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  background: linear-gradient(150deg, #fffdf7, #e8ddc5);
+  opacity: var(--o, 0);
+}
 .fx-die-glow {
   border-radius: 50%; opacity: 0;
   background: radial-gradient(closest-side, rgba(255,214,110,.85), rgba(227,180,72,.4) 45%, rgba(227,180,72,0) 100%);
@@ -71,6 +83,12 @@
 .fx-ring { border-radius: 50%; border: 3px solid rgba(255,230,160,.9); will-change: transform, opacity; }
 .fx-ring-gold { border-color: #f3cf6b; box-shadow: 0 0 10px rgba(243,207,107,.7); }
 .fx-ring-dark { border-color: rgba(40,25,30,.75); border-width: 4px; }
+.fx-ripple {
+  border-radius: 50%; will-change: transform, opacity;
+  border: 2px solid rgba(255,248,226,.85);
+  box-shadow: 0 0 6px rgba(255,240,200,.55), inset 0 0 6px rgba(255,240,200,.35);
+}
+.fx-ripple-dark { border-color: rgba(50,32,30,.55); box-shadow: 0 0 6px rgba(30,20,20,.35); }
 .fx-ring-light { border-color: rgba(255,248,220,.95); box-shadow: 0 0 18px rgba(255,236,170,.9), inset 0 0 12px rgba(255,236,170,.7); }
 .fx-spark {
   width: 8px; height: 8px;
@@ -85,6 +103,7 @@
 }
 .fx-float.fx-pos { color: #1c3b18; background: linear-gradient(180deg, #fff6cf, #f1cf68); border: 1px solid #b8892a; }
 .fx-float.fx-neg { color: #fff1ee; background: linear-gradient(180deg, #c8484f, #8f1f2a); border: 1px solid #5f1018; }
+.fx-float.fx-small { font-size: 13px; padding: 2px 7px; }
 .fx-cash-up { color: #2f8a4c !important; transition: color .2s; }
 .fx-cash-down { color: #c0392b !important; transition: color .2s; }
 
@@ -104,6 +123,15 @@
   position: absolute; top: -20%; left: -60%; width: 40%; height: 140%;
   background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.85), rgba(255,255,255,0));
   transform: rotate(25deg); animation: fx-coin-shine .7s linear infinite;
+}
+.fx-coin-edge {
+  position: absolute; inset: 0; border-radius: 50%; opacity: 0;
+  background: linear-gradient(90deg, rgba(110,70,10,.85), rgba(110,70,10,.2) 35%, rgba(110,70,10,.2) 65%, rgba(110,70,10,.85));
+}
+.fx-coin-glint {
+  position: absolute; left: 18%; top: 14%; width: 44%; height: 44%; opacity: 0;
+  background: radial-gradient(circle, #fff 0%, rgba(255,255,255,.9) 18%, rgba(255,255,255,0) 60%);
+  clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%);
 }
 @keyframes fx-coin-shine { from { transform: translateX(0) rotate(25deg); } to { transform: translateX(380%) rotate(25deg); } }
 
@@ -169,16 +197,16 @@
 }
 .fx-deck-grace .fx-card-deck { background: linear-gradient(180deg, #a6532c, #6f2c16); }
 .fx-deck-word .fx-card-deck { background: linear-gradient(180deg, #33468c, #1b2656); }
-.fx-card-emblem { width: calc(var(--cw) * 0.2); margin: calc(var(--cw) * 0.06) 0 calc(var(--cw) * 0.03); }
+.fx-card-emblem { width: calc(var(--cw) * 0.2 * var(--fit, 1)); margin: calc(var(--cw) * 0.06 * var(--fit, 1)) 0 calc(var(--cw) * 0.03); flex: 0 0 auto; }
 .fx-deck-grace .fx-card-emblem { color: #b0682c; }
 .fx-deck-word .fx-card-emblem { color: #34478c; }
 .fx-card-title {
-  font: 700 calc(var(--cw) * 0.1)/1.25 "Gowun Batang", serif; color: #2b2340;
-  margin-bottom: calc(var(--cw) * 0.045); word-break: keep-all;
+  font: 700 calc(var(--cw) * 0.1 * var(--fit, 1))/1.25 "Gowun Batang", serif; color: #2b2340;
+  margin-bottom: calc(var(--cw) * 0.045 * var(--fit, 1)); word-break: keep-all; overflow-wrap: anywhere;
 }
 .fx-card-text {
-  font: 400 calc(var(--cw) * 0.06)/1.55 "Noto Sans KR", sans-serif; color: #3d3450;
-  word-break: keep-all; flex: 0 1 auto;
+  font: 400 calc(var(--cw) * 0.06 * var(--fit, 1))/1.55 "Noto Sans KR", sans-serif; color: #3d3450;
+  word-break: keep-all; overflow-wrap: anywhere; flex: 0 1 auto;
 }
 .fx-card-badge {
   margin-top: calc(var(--cw) * 0.05); font: 800 calc(var(--cw) * 0.058)/1 "Noto Sans KR", sans-serif;
@@ -189,6 +217,7 @@
   margin-top: auto; padding-top: calc(var(--cw) * 0.04);
   font: italic 400 calc(var(--cw) * 0.052)/1 "Gowun Batang", serif; color: #7a6136;
 }
+.fx-card-tight .fx-card-emblem, .fx-card-tight .fx-card-hint { display: none; }
 .fx-card-hint {
   margin-top: calc(var(--cw) * 0.035); font: 400 calc(var(--cw) * 0.043)/1 "Noto Sans KR", sans-serif;
   color: #8b7a5c; opacity: 0;
@@ -268,6 +297,104 @@
   mask: radial-gradient(circle, #000 10%, rgba(0,0,0,0) 60%);
 }
 
+/* ---------- v2: grace (은혜의 탕감) ---------- */
+.fx-beam {
+  transform-origin: 50% 0; will-change: transform, opacity;
+  background: linear-gradient(180deg, rgba(255,250,232,0) 0%, rgba(255,246,214,.28) 35%, rgba(255,240,196,.62) 85%, rgba(255,236,180,.8) 100%);
+  clip-path: polygon(38% 0, 62% 0, 100% 100%, 0 100%);
+  mix-blend-mode: screen;
+}
+.fx-pool {
+  border-radius: 50%; will-change: transform, opacity;
+  background: radial-gradient(closest-side, rgba(255,248,220,.9), rgba(255,232,160,.45) 50%, rgba(255,232,160,0));
+  mix-blend-mode: screen;
+}
+.fx-dove { color: #fffdf6; will-change: transform, opacity; filter: drop-shadow(0 0 6px rgba(255,236,170,.9)) drop-shadow(0 2px 2px rgba(60,40,10,.25)); }
+.fx-dove svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.fx-dove-wing { transform-box: fill-box; transform-origin: 30% 100%; animation: fx-flap .34s ease-in-out infinite alternate; }
+@keyframes fx-flap { from { transform: scaleY(1); } to { transform: scaleY(-0.55); } }
+.fx-grace-text {
+  white-space: nowrap; will-change: transform, opacity;
+  font: 700 clamp(20px, 6vw, 28px)/1 "Gowun Batang", "Noto Sans KR", serif; letter-spacing: .06em;
+  color: #fff3c4; padding: 8px 18px; border-radius: 999px;
+  background: radial-gradient(ellipse at 50% 50%, rgba(40,32,70,.78), rgba(40,32,70,.4) 70%, rgba(40,32,70,0));
+  text-shadow: 0 0 10px rgba(255,214,110,.95), 0 0 2px rgba(255,214,110,.9), 0 2px 2px rgba(60,40,0,.6);
+}
+
+/* ---------- v2: pause / resume ---------- */
+.fx-pause {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  pointer-events: none; opacity: 0; border-radius: inherit; overflow: hidden;
+  background: radial-gradient(circle at 50% 46%, rgba(255,214,140,.18) 0%, rgba(255,214,140,0) 32%, rgba(12,14,34,.5) 72%, rgba(12,14,34,.62) 100%);
+}
+.fx-pause-inboard { position: absolute; left: 0; top: 0; right: 0; bottom: 0; z-index: 35; }
+.fx-lamp { position: relative; width: clamp(54px, 16%, 96px); aspect-ratio: 1; will-change: transform, opacity; }
+.fx-lamp-art { position: absolute; inset: 0; }
+.fx-lamp-art svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.fx-lamp-halo {
+  position: absolute; left: 50%; top: 26%; width: 260%; aspect-ratio: 1; transform: translate(-50%,-50%);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(255,226,150,.55), rgba(255,210,120,.18) 45%, rgba(255,210,120,0));
+  animation: fx-halo 3.2s ease-in-out infinite;
+}
+@keyframes fx-halo { 0%,100% { opacity: .75; transform: translate(-50%,-50%) scale(.94); } 50% { opacity: 1; transform: translate(-50%,-50%) scale(1.06); } }
+.fx-lamp-flame { transform-box: fill-box; transform-origin: 50% 100%; animation: fx-flicker 1.7s ease-in-out infinite; }
+@keyframes fx-flicker {
+  0%,100% { transform: scale(1,1) rotate(0deg); } 25% { transform: scale(.94,1.06) rotate(-2deg); }
+  50% { transform: scale(1.03,.95) rotate(1.5deg); } 75% { transform: scale(.97,1.04) rotate(-1deg); }
+}
+.fx-pause-text {
+  font: 700 clamp(16px, 4.8vw, 22px)/1.2 "Gowun Batang", "Noto Sans KR", serif; color: #fff1c8; letter-spacing: .04em;
+  text-shadow: 0 0 8px rgba(255,206,110,.8), 0 2px 3px rgba(0,0,0,.5); opacity: 0;
+}
+.fx-pause-glow {
+  position: absolute; inset: 0; opacity: 0; pointer-events: none;
+  background: radial-gradient(circle at 50% 46%, rgba(255,246,214,.7), rgba(255,236,180,.25) 45%, rgba(255,236,180,0) 80%);
+}
+
+/* ---------- v2: auction gavel ---------- */
+.fx-gavel { will-change: transform, opacity; filter: drop-shadow(0 3px 3px rgba(0,0,0,.4)); }
+.fx-gavel svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.fx-gavel-block {
+  border-radius: 40% / 50%;
+  background: linear-gradient(180deg, #a8693c, #6e3f22); box-shadow: 0 2px 3px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,220,180,.35);
+}
+.fx-sold {
+  white-space: nowrap; will-change: transform, opacity;
+  font: 800 clamp(20px, 6vw, 28px)/1 "Gowun Batang", "Noto Sans KR", serif; letter-spacing: .04em;
+  padding: 6px 14px; border: 3px solid currentColor; border-radius: 10px;
+  background: rgba(255,250,236,.93);
+  box-shadow: 0 0 0 2px rgba(255,250,236,.9), 0 6px 14px rgba(0,0,0,.35), inset 0 0 0 2px rgba(255,255,255,.6);
+  text-shadow: 0 1px 0 rgba(255,255,255,.7);
+}
+
+/* ---------- v2: bot thinking ---------- */
+.fx-think {
+  display: flex; gap: 3px; align-items: center; justify-content: center;
+  margin-left: -17px; margin-top: -20px; width: 34px; height: 18px; border-radius: 10px;
+  background: rgba(255,251,240,.96); box-shadow: 0 2px 6px rgba(0,0,0,.35);
+  will-change: transform, opacity;
+}
+.fx-think::after {
+  content: ""; position: absolute; left: 50%; bottom: -4px; width: 8px; height: 8px; margin-left: -4px;
+  background: inherit; transform: rotate(45deg); border-radius: 0 0 2px 0; z-index: -1;
+}
+.fx-think i { width: 5px; height: 5px; border-radius: 50%; background: #3b4683; animation: fx-dot 1s ease-in-out infinite; }
+@keyframes fx-dot { 0%,60%,100% { transform: translateY(0); opacity: .55; } 30% { transform: translateY(-4px); opacity: 1; } }
+.fx-think-still i { animation: fx-dot-still 1.4s ease-in-out infinite; }
+@keyframes fx-dot-still { 0%,100% { opacity: .45; } 50% { opacity: 1; } }
+
+/* ---------- v2: focus spotlight ---------- */
+.fx-focus { will-change: opacity; border-radius: 10px; }
+.fx-focus-arrow {
+  will-change: transform, opacity;
+  background: linear-gradient(180deg, #fff1bf, #e3b448);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  filter: drop-shadow(0 2px 2px rgba(0,0,0,.45));
+}
+
 @media (prefers-reduced-motion: reduce) {
   .fx-coin-shine, .fx-banner-shine::before { animation: none; }
+  .fx-dove-wing, .fx-lamp-halo, .fx-lamp-flame { animation: none; }
 }
+
