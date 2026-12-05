@@ -1,24 +1,107 @@
-# 약속의 땅 — mass simulation results (TEST agent, round 2)
+# 약속의 땅 — mass simulation results
 
-Run on 2026-12-05 against the v2 engine (`server/engine.js`, 40 squares, endless mode, save & resume) with
-`tests/mass-sim.mjs` on 4 worker threads (4 CPUs). Every engine call in every game was checked (`tests/invariants.mjs`).
+Final run on 2026-12-05 after the four bugs from round 2 were fixed (engine: no trade may leave a debtor with less;
+handler: PIN rejoin, wrong-PIN lockout saved, endless/paused rooms kept). `tests/mass-sim.mjs` on 4 worker threads,
+`STRICT_KNOWN=1`, every engine call in every game checked by `tests/invariants.mjs`.
 
 | run | games | engine calls | wall time | failures |
 |---|---|---|---|---|
-| classic, all 384 settings combos, 2–8 players | 30 000 | 14.2 M | 7 min | 38 in 37 games — all engine bug 4 |
-| endless, up to 120 rounds, all 96 combos | 20 000 | 28.9 M | 14 min | 201 in 193 games — all engine bug 4 |
-| endless multi-day, 1500 rounds, 1–3 day gaps | 100 | 2.3 M | 84 s | 16 in 13 games — all engine bug 4 |
+| classic, all 384 settings combos, 2–8 players | 30 000 | 14.2 M | 6.7 min | **0** |
+| endless, up to 120 rounds, all 96 combos | 20 000 | 28.9 M | 14.5 min | **0** |
+| endless multi-day, 1500 rounds, 1–3 day gaps, PIN rejoins, auto-play | 100 | 2.3 M | 85 s | **0** |
 
-No crashes, no stuck or looping game, nobody bankrupt in endless mode, no money that events don't explain, building
-stock always 32 / 12. The only failures are **bug 4 in `tests/README.md`**: a player in debt hands money to another
-player by trade (mostly an older offer accepted by a server AI during the debt), so the creditor gets less (classic) or
-the bank's 은혜의 탕감 pays that money again (endless). Before these final runs, the first full runs also reported
-checker-side issues (two forgivenesses in one call, an AI move inside the same call, a restart inside the same call,
-a buy waiting under a bankruptcy auction); those were fixed in the checker and are listed in `tests/README.md`.
+No crashes, no stuck or looping game, nobody bankrupt in endless mode, all money explained by events, building stock
+always 32 / 12. Debtors still try trades during a debt (20 times across the runs); each one that went through left
+the debtor with at least as much raisable value as before.
 
 Game g of each mode is reproducible: `runOne(mode, g, {rounds})` from `tests/worker.mjs` (seed = 1000 + g classic,
 50000 + g endless, 90000 + g multiday).
 
+## classic (final) — 30000 games (2026-12-05 21:12 UTC)
+
+- command: `node tests/mass-sim.mjs --games 30000 --mode classic --json /tmp/r-classic.json --quiet`
+- wall time 6.7min on 4 worker threads (4 CPUs, Node v22.23.5); 14,207,407 engine calls (35421/s), 1,113,668 rounds; slowest game 2.7 s, longest game 18260 calls
+- player counts: 2p 4286, 3p 4286, 4p 4286, 5p 4286, 6p 4286, 7p 4285, 8p 4285; settings combos used 384 of 384 (auction × pot × evenBuild × roundLimit 0/10/20/30 × doubleSalary × wildernessRent × startMoney 1000/1600/3000); some tables with server bots and auto-play
+- ended: {"roundLimit":21763,"host":839,"lastStanding":7397,"ended, then restarted in the same call":1}; not ended 0
+- **invariant failures: 0 in 0 games; crashes: 0**
+- rule checks: rolls 5538185, rents 2239533, botSteps 1877351, supplyEmptyHotel 930572, cards 813710, builds 787658, buys 683040, supplyEmptyHouse 408617, whale 137760, mortgageFees 102035, wildernessNoRent 98173, doubleSalary 80916, feeLifts 69252, pausedRefused 42506, bankrupts 34805, rentTimes 28719, thirdDoubles 18973, cardRolls 14902, diceTimes 14821, rejoins 11174, pinRefused 4509, hotelBreakdowns 3664, buyWaits 1237, bankAuctions 1228, tradesInDebt 2, restartedInCall 1, forgives 0, forgiveRefusedOk 0
+- chaos: botPolls 1641879, errors 361648, fuzz 280728, timeouts 57757, roundTrips 53383, pausedRefusals 42509, skips 27904, pauses 21324, rejoins 11174, botErrors 8368, autoOn 5937, rare 5572, wrongPins 4509, dayJumps 0, claims 0
+- engine calls by action: roll 4899819, endTurn 4126719, state 1690805, buy 616301, build 526275, bid 373054, proposeTrade 284854, passBid 265294, respondTrade 241430, mortgage 167583, decline 141679, emote 135919, sell 116144, payFine 106024, mortgageFee 82914, payDebt 51723, unmortgage 45550, resume 40568, skipTurn 38736, bankrupt 37362, cancelTrade 36208, useCard 29123, pause 21324, setAuto 15326, kick 10983, claimHost 10693, forgive 10667, settings 8733, nope 8513, ready 8474, start 8454, pickToken 8447, addBot 8427, restart 8390,  8370, endGame 839
+- driver (non-fuzz) actions the engine refused: passBid 3580, respondTrade 3327, bid 930, claimHost 431, proposeTrade 98, resume 2; steps not verifiable (events beyond the 40-event window): 0
+- richest player ever: 271350
+
+Economy (means over games at round checkpoints):
+
+| round | games | cash/player | richest | mortgaged | owned sq | 기도처 | 성전 | forgiven/player | at 0 cash |
+|---|---|---|---|---|---|---|---|---|---|
+| 10 | 29705 | 1301 | 1763 | 0.2% | 19.5 | 0.6 | 0.32 | 0 | 0.2% |
+| 30 | 14296 | 1560 | 2945 | 3.7% | 26.3 | 2.7 | 2.72 | 0 | 0.2% |
+| 60 | 4522 | 2896 | 6043 | 6.3% | 27.5 | 5.0 | 5.54 | 0 | 0.3% |
+| 120 | 1170 | 7780 | 13926 | 3.9% | 27.9 | 10.8 | 8.96 | 0 | 0.2% |
+| 250 | 214 | 17475 | 26811 | 0.7% | 28.0 | 26.6 | 11.60 | 0 | 0.0% |
+| 500 | 65 | 29614 | 41253 | 0.0% | 28.0 | 31.7 | 11.82 | 0 | 0.0% |
+| 750 | 35 | 42253 | 59623 | 0.0% | 28.0 | 32.0 | 11.66 | 0 | 0.0% |
+| 1000 | 24 | 56120 | 82359 | 0.1% | 28.0 | 31.7 | 11.83 | 0 | 0.0% |
+| 1250 | 16 | 66572 | 90732 | 0.0% | 28.0 | 32.0 | 12.00 | 0 | 0.0% |
+| 1500 | 9 | 72385 | 98832 | 0.0% | 28.0 | 32.0 | 12.00 | 0 | 0.0% |
+| 2000 | 2 | 100207 | 119105 | 0.0% | 28.0 | 32.0 | 12.00 | 0 | 0.0% |
+
+## endless (final) — 20000 games, up to 120 rounds each (2026-12-05 21:26 UTC)
+
+- command: `node tests/mass-sim.mjs --games 20000 --mode endless --rounds 120 --json /tmp/r-endless.json --quiet`
+- wall time 14.5min on 4 worker threads (4 CPUs, Node v22.23.5); 28,943,058 engine calls (33293/s), 2,132,055 rounds; slowest game 0.9 s, longest game 2894 calls
+- player counts: 2p 2858, 3p 2857, 4p 2857, 5p 2857, 6p 2857, 7p 2857, 8p 2857; settings combos used 180 of 96 (auction × pot × evenBuild × doubleSalary × wildernessRent × startMoney, roundLimit 30 on 1/8 of games); some tables with server bots and auto-play
+- ended: {"host":17362,"roundLimit":2464,"lastStanding":174}; not ended 0
+- **invariant failures: 0 in 0 games; crashes: 0**
+- rule checks: rolls 12240689, botSteps 5144975, rents 3726423, cards 1784576, forgives 1018207, builds 916000, supplyEmptyHotel 846965, buys 511875, whale 307676, wildernessNoRent 204279, doubleSalary 181771, mortgageFees 112061, forgiveRefusedOk 63203, pausedRefused 57923, rentTimes 50220, feeLifts 42980, thirdDoubles 41635, cardRolls 28923, diceTimes 27858, rejoins 14512, supplyEmptyHouse 8736, pinRefused 5878, bankrupts 2456, hotelBreakdowns 110, tradesInDebt 18, bankAuctions 0
+- chaos: botPolls 4636461, errors 778095, fuzz 575401, timeouts 78666, roundTrips 72306, pausedRefusals 57923, skips 56071, pauses 28989, botErrors 23384, rejoins 14512, autoOn 7988, wrongPins 5878, rare 5587, dayJumps 0, claims 0
+- engine calls by action: roll 10028745, endTurn 8515782, state 4685758, forgive 902998, build 629918, proposeTrade 624323, respondTrade 498664, buy 461149, mortgage 322912, bid 280063, emote 272818, unmortgage 236470, passBid 201677, payFine 181243, sell 148771, decline 134919, mortgageFee 122027, payDebt 101704, skipTurn 76347, cancelTrade 75893, useCard 65147, resume 60761, bankrupt 41623, pause 28989, setAuto 27201, kick 20173, claimHost 19913, restart 17553,  17546, ready 17490, pickToken 17415, addBot 17404, endGame 17362, start 17321, nope 17313, settings 17276
+- driver (non-fuzz) actions the engine refused: skipTurn 11053, respondTrade 8855, passBid 2365, bid 597, claimHost 437, proposeTrade 77; steps not verifiable (events beyond the 40-event window): 0
+- richest player ever: 277868
+
+Economy (means over games at round checkpoints):
+
+| round | games | cash/player | richest | mortgaged | owned sq | 기도처 | 성전 | forgiven/player | at 0 cash |
+|---|---|---|---|---|---|---|---|---|---|
+| 10 | 19902 | 1297 | 1773 | 0.2% | 19.5 | 0.7 | 0.34 | 0 | 0.2% |
+| 30 | 19705 | 1593 | 3749 | 9.4% | 26.4 | 1.9 | 2.51 | 91 | 3.3% |
+| 60 | 17015 | 3423 | 12891 | 29.5% | 27.6 | 1.4 | 5.02 | 1104 | 12.2% |
+| 120 | 16521 | 10154 | 40735 | 41.2% | 27.9 | 1.4 | 7.28 | 5908 | 22.0% |
+
+## multiday (final) — 100 games, up to 1500 rounds each (2026-12-05 21:27 UTC)
+
+- command: `node tests/mass-sim.mjs --games 100 --mode multiday --rounds 1500 --json /tmp/r-multi.json --quiet`
+- wall time 85s on 4 worker threads (4 CPUs, Node v22.23.5); 2,303,124 engine calls (27145/s), 150,100 rounds; slowest game 6.7 s, longest game 35517 calls
+- player counts: 3p 17, 4p 17, 5p 17, 6p 17, 7p 16, 8p 16; settings combos used 96 of 96 (auction × pot × evenBuild × doubleSalary × wildernessRent × startMoney, roundLimit 30 on 1/8 of games); some tables with server bots and auto-play
+- ended: {"host":100}; not ended 0
+- **invariant failures: 0 in 0 games; crashes: 0**
+- rule checks: supplyEmptyHotel 1915580, supplyEmptyHouse 1423431, rolls 957405, botSteps 780274, forgives 344364, rents 165648, cards 138369, whale 24466, wildernessNoRent 18497, doubleSalary 14032, builds 12313, rejoins 7144, mortgageFees 6316, pausedRefused 5215, thirdDoubles 3254, cardRolls 2653, feeLifts 2609, buys 2579, rentTimes 2191, diceTimes 2178, pinRefused 2159, forgiveRefusedOk 601, hotelBreakdowns 25, bankrupts 0, bankAuctions 0
+- chaos: botPolls 728314, errors 57350, fuzz 45221, roundTrips 9310, rejoins 7144, pausedRefusals 5215, pauses 4564, timeouts 4521, skips 4407, dayJumps 3911, autoOn 3306, wrongPins 2159, botErrors 1174, claims 740, rare 0
+- engine calls by action: state 743073, roll 619103, endTurn 527575, forgive 225186, proposeTrade 31489, respondTrade 21315, emote 19603, build 8275, setAuto 7982, payFine 7459, mortgageFee 7074, unmortgage 6966, mortgage 6919, resume 6268, skipTurn 5827, bankrupt 5168, buy 4756, useCard 4589, pause 4564, cancelTrade 4004, payDebt 2611, bid 2609, sell 2590, passBid 2468, claimHost 2117, decline 1843, ready 1416, nope 1411, pickToken 1399, addBot 1398, settings 1383, start 1348, kick 1345, restart 1302,  1286, endGame 100
+- driver (non-fuzz) actions the engine refused: skipTurn 779, respondTrade 364, passBid 15, proposeTrade 7, setAuto 6, bid 2, claimHost 1; steps not verifiable (events beyond the 40-event window): 0
+- richest player ever: 3713967; longest game spanned 98.1 days of fake clock
+
+Economy (means over games at round checkpoints):
+
+| round | games | cash/player | richest | mortgaged | owned sq | 기도처 | 성전 | forgiven/player | at 0 cash |
+|---|---|---|---|---|---|---|---|---|---|
+| 10 | 100 | 1331 | 1859 | 0.2% | 20.6 | 0.9 | 0.36 | 0 | 0.0% |
+| 30 | 100 | 1652 | 4026 | 9.3% | 27.3 | 1.1 | 3.11 | 77 | 5.0% |
+| 60 | 100 | 3768 | 14916 | 32.9% | 27.9 | 1.2 | 5.82 | 1246 | 13.1% |
+| 120 | 100 | 11717 | 50304 | 45.0% | 28.0 | 2.3 | 8.18 | 7387 | 27.7% |
+| 250 | 100 | 37706 | 155540 | 31.7% | 28.0 | 10.1 | 10.53 | 29734 | 37.8% |
+| 500 | 100 | 104019 | 429969 | 14.8% | 28.0 | 23.7 | 11.80 | 92073 | 47.4% |
+| 750 | 100 | 176811 | 734098 | 7.0% | 28.0 | 28.9 | 11.90 | 164497 | 43.7% |
+| 1000 | 100 | 247179 | 1027382 | 5.3% | 28.0 | 30.4 | 11.90 | 237269 | 43.7% |
+| 1250 | 100 | 309491 | 1294611 | 4.9% | 28.0 | 30.6 | 11.90 | 309688 | 44.2% |
+| 1500 | 100 | 369898 | 1531561 | 4.1% | 28.0 | 30.9 | 11.90 | 381895 | 43.2% |
+
+
+---
+
+# Earlier run, before the fixes (round 2)
+
+The failures below were all bug 4 (a debtor giving value away by trade), since fixed.
 
 ## classic — 30000 games (2026-12-05 20:38 UTC)
 
