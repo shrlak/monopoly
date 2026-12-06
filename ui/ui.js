@@ -13,7 +13,7 @@
     start: ["start", "🌅"], wilderness: ["wilderness", "🏜️"], sabbath: ["sabbath", "🕯️"], whale: ["whale", "🐋"],
     tax: ["tax", "🪙"], road: ["road", "🛤️"], grace: ["grace", "✨"], word: ["word", "📖"],
   };
-  const LSK = { name: "pl.ui.name", token: "pl.ui.token", sound: "pl.sound", zoom: "pl.ui.zoom" };
+  const LSK = { name: "pl.ui.name", token: "pl.ui.token", sound: "pl.sound", cam: "pl.ui.cam", flat: "pl.ui.flat" };
   const EMOTES_DEFAULT = ["🙏", "🙌", "😂", "😱", "👏", "🔥", "❤️", "😭"];
   // asset folder, resolved from this script's own address (works from index.html and ui/dev.html)
   const ASSET = (function () {
@@ -67,12 +67,53 @@
     return t ? imgTag(`${ASSET}tiles/${t[0]}.svg`, t[1], "pl-tile-img") : "";
   }
   const botImg = (cls) => imgTag(`${ASSET}icons/bot.svg`, "🤖", cls || "pl-bot-img", "AI");
+  // coin and dice art from the ART agent, with CSS-drawn fallbacks when the files are missing
+  const coinImg = (cls) => imgTag(`${ASSET}icons/coin.svg`, "", "pl-coin-i" + (cls ? " " + cls : ""), "");
+  const diceImg = (cls) => imgTag(`${ASSET}icons/dice.svg`, "🎲", "pl-dice-i" + (cls ? " " + cls : ""), "");
+  // small UI icon set (original line icons, 24×24, stroke = currentColor)
+  const SVG = (d, o) => `<svg class="pl-ico${o && o.cls ? " " + o.cls : ""}" viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="${(o && o.w) || 2.2}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const ICONS = {
+    menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+    close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    back: '<path d="M15 5l-7 7 7 7"/>',
+    cube: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
+    flat: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M4 10h16M10 4v16"/>',
+    expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+    target: '<circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+    bag: '<rect x="3.5" y="7.5" width="17" height="12.5" rx="3"/><path d="M8.5 7.5V6a2 2 0 012-2h3a2 2 0 012 2v1.5M3.5 12.5h17"/>',
+    swap: '<path d="M7 4L3.5 7.5 7 11M3.5 7.5H17M17 13l3.5 3.5L17 20M20.5 16.5H7"/>',
+    smile: '<circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1.8 2 5.2 2 7 0"/><circle cx="9" cy="10" r=".9" fill="currentColor"/><circle cx="15" cy="10" r=".9" fill="currentColor"/>',
+    list: '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/>',
+    soundOn: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4 4 0 010 6M18 6.5a7.5 7.5 0 010 11"/>',
+    soundOff: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9.5l5 5M21 9.5l-5 5"/>',
+    link: '<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>',
+    copy: '<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 00-2-2H6a2 2 0 00-2 2v8a2 2 0 002 2h2"/>',
+    book: '<path d="M5 4.5A1.5 1.5 0 016.5 3H19v15H6.5A1.5 1.5 0 005 19.5z"/><path d="M5 19.5A1.5 1.5 0 006.5 21H19M9 7.5h6"/>',
+    save: '<path d="M6 4h10l4 4v12H4V4z"/><path d="M8 4v5h7V4M8 20v-6h8v6"/>',
+    play: '<path d="M8 5l11 7-11 7z" fill="currentColor"/>',
+    flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+    door: '<path d="M14 4H6v16h8"/><path d="M11 12h10M17.5 8.5L21 12l-3.5 3.5"/>',
+    crown: '<path d="M3.5 8l4 4 4.5-7 4.5 7 4-4-1.5 11h-14z"/>',
+    robot: '<rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4M9.5 13h.01M14.5 13h.01M3 12.5v3M21 12.5v3"/>',
+    key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l2.5 2.5M15 8l2 2"/>',
+    home: '<path d="M4 11l8-7 8 7v9H4z"/><path d="M10 20v-6h4v6"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    minus: '<path d="M5 12h14"/>',
+    wifiOff: '<path d="M3 3l18 18M8.5 16.5a5 5 0 017 0M5 12.5a10 10 0 014.4-2.4M14.6 10.1A10 10 0 0119 12.5M12 20h.01"/>',
+    arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  };
+  const icon = (k, o) => SVG(ICONS[k] || "", o);
+  // a round glass icon button (HUD, sheet header)
+  const iconBtn = (act, k, label, o) => `<button type="button" class="pl-ibtn${o && o.cls ? " " + o.cls : ""}" data-act="${act}"${o && o.arg != null ? ` data-arg="${esc(o.arg)}"` : ""} aria-label="${esc(label)}"${o && o.pressed != null ? ` aria-pressed="${!!o.pressed}"` : ""}>${icon(k)}</button>`;
+  // money with the coin glyph
+  const money = (n, cls) => `<span class="pl-money${cls ? " " + cls : ""}">${coinImg()}<b>${fmt(n)}</b></span>`;
   const sqColor = (i) => {
     const q = SQ(i), g = q.group && GRP(q.group);
     if (g) return g.color;
-    if (q.type === "road") return "#8a7558";
-    if (q.type === "utility") return "#3f8fb0";
-    return "#c9a85a";
+    if (q.type === "road") return "#8a96ad";
+    if (q.type === "utility") return "#16c2b4";
+    return "#ffc93c";
   };
   const typeLabel = (q) => ({ road: "길", utility: "우물과 못", card: "카드", tax: "헌금", start: "출발", wilderness: "모서리", sabbath: "모서리", whale: "모서리" }[q.type] || "");
   const buyable = (i) => ["property", "road", "utility"].includes(SQ(i).type);
@@ -91,6 +132,33 @@
   function sideOf(i) {
     const s = SIDE();
     return i % s === 0 ? "corner" : i < s ? "bottom" : i < 2 * s ? "left" : i < 3 * s ? "top" : "right";
+  }
+  // ---- v3 board plane: everything in board units (px of the un-transformed .pl-board) ----
+  const BOARD_PX = 1100;            // size of the plane
+  const PERSP = 1800;               // perspective() distance, board units
+  const TILT_3D = 36;               // rotateX in the 3D view, degrees
+  const MAT = 64;                   // grass mat margin around the slab
+  const CU = () => BOARD_PX / (SIDE() + 2);   // regular tile width (corners are 1.5×)
+  const BAND = () => Math.round(CU() * 0.3);  // colour band thickness
+  // tile rectangle in board units
+  function sqBox(i) {
+    const s = SIDE(), U = CU(), C = 1.5 * U;
+    const [r, c] = gridPos(i);
+    const at = (k) => (k === 1 ? 0 : k === s + 1 ? BOARD_PX - C : C + (k - 2) * U);
+    const len = (k) => (k === 1 || k === s + 1 ? C : U);
+    return { x: at(c), y: at(r), w: len(c), h: len(r), side: sideOf(i) };
+  }
+  // centre of the tile's standing area (the body, away from the colour band), board units
+  function sqCenter(i) {
+    const b = sqBox(i);
+    let x = b.x + b.w / 2, y = b.y + b.h / 2;
+    const q = SQ(i);
+    const half = q.type === "property" ? BAND() / 2 : 0;
+    if (b.side === "bottom") y += half;
+    else if (b.side === "top") y -= half;
+    else if (b.side === "left") x -= half;
+    else if (b.side === "right") x += half;
+    return { x, y };
   }
   // square names on a phone: split at spaces into (at most) two lines; long lines get a smaller font
   function nameLines(name) {
@@ -123,7 +191,9 @@
     sqEls: [], tokenEls: {}, cashEls: {}, potEl: null, boardEl: null, stripKey: "",
     homeCode: "", homeToken: null, sound: false, endKey: "", endHidden: false,
     tradeDraft: null, lastTurnChip: null, fxReady: false,
-    zoom: false, viewEl: null, camPid: null, camRaf: 0, landed: null,
+    viewEl: null, camEl: null, landed: null, bldEls: {},
+    // camera: base mode "follow" (token in the middle) or "all" (whole board); "free" after a drag/pinch
+    cam: { mode: "follow", base: "follow", pid: null, pt: null, x: 0, y: 0, s: 1 }, flat: false, curEv: null,
     feeSeen: new Set(), pinOpen: false, pausedKey: "", lobbySeen: -1,
   };
   const T = () => S.T || {};
@@ -178,12 +248,22 @@
     if (!f || !S.boardEl) return;
     try {
       f({
+        // v2 fields
         root: S.root,
         boardEl: S.viewEl || S.boardEl,
-        squareRect: (i) => (S.sqEls[i] ? S.sqEls[i].getBoundingClientRect() : new DOMRect()),
+        squareRect: (i) => (S.sqEls[i] ? S.sqEls[i].getBoundingClientRect() : (typeof DOMRect === "function" ? new DOMRect() : { left: 0, top: 0, width: 0, height: 0, right: 0, bottom: 0, x: 0, y: 0 })),
         tokenEl: (pid) => S.tokenEls[pid] || null,
         cashEl: (pid) => S.cashEls[pid] || null,
         potEl: () => S.potEl,
+        // v3 fields (DESIGN.md "UI <-> FX")
+        plane: () => S.boardEl,
+        boardPx: () => BOARD_PX,
+        squareCenter: (i) => sqCenter(Number(i)),
+        standEl: (pid) => (S.tokenEls[pid] ? S.tokenEls[pid].querySelector(".pl-token-stand") : null),
+        tilt: () => tiltDeg(),
+        onHop: (pid, i) => onHop(pid, i),
+        rollButton: () => (S.root ? S.root.querySelector(".pl-btn-roll") : null),
+        supplyEl: (kind) => (S.root ? S.root.querySelector(kind === "hotel" ? ".pl-sup-hotel" : ".pl-sup-house") : null),
       });
       S.fxReady = true;
     } catch (e) { console.warn("FX.init", e); }
@@ -269,7 +349,7 @@
   function confirmBox(title, text, okLabel, danger) {
     return new Promise((resolve) => {
       openModal(`<div class="pl-modal-title">${esc(title)}</div><div class="pl-modal-text">${esc(text)}</div>
-        <div class="pl-modal-btns">${btn("modalCancel", "취소", { cls: "pl-btn-ghost" })}${btn("modalOk", esc(okLabel || "확인"), { cls: danger ? "pl-btn-danger" : "pl-btn-gold" })}</div>`, { resolve });
+        <div class="pl-modal-btns">${btn("modalCancel", "취소", { cls: "pl-btn-ghost" })}${btn("modalOk", esc(okLabel || "확인"), { cls: danger ? "pl-btn-red" : "pl-btn-cta" })}</div>`, { resolve });
     });
   }
 
@@ -281,7 +361,7 @@
     if (!w) {
       w = document.createElement("div");
       w.className = "pl-sheet-wrap";
-      w.innerHTML = `<div class="pl-sheet-back" data-act="closeSheet"></div><div class="pl-sheet" role="dialog" aria-modal="true"><div class="pl-sheet-grip" data-act="closeSheet"></div><button type="button" class="pl-sheet-x" data-act="closeSheet" aria-label="닫기">✕</button><div class="pl-sheet-body"></div></div>`;
+      w.innerHTML = `<div class="pl-sheet-back" data-act="closeSheet"></div><div class="pl-sheet" role="dialog" aria-modal="true"><div class="pl-sheet-grip" data-act="closeSheet"></div><button type="button" class="pl-sheet-x" data-act="closeSheet" aria-label="닫기">${icon("close")}</button><div class="pl-sheet-body"></div></div>`;
       S.root.appendChild(w);
       S.sheetWrap = w;
       requestAnimationFrame(() => requestAnimationFrame(() => w.classList.add("open")));
@@ -322,7 +402,6 @@
     const last = !hasSaved && S.api && typeof S.api.lastSession === "function" ? safe(() => S.api.lastSession()) : null;
     S.stage.innerHTML = `
     <div class="pl-screen pl-home">
-      <div class="pl-home-glow"></div>
       <div class="pl-home-hero">
         <div class="pl-logo-wrap">${imgLogo()}</div>
         <p class="pl-home-sub">${esc(T().subtitle || "")}</p>
@@ -332,11 +411,11 @@
         <input class="pl-input" id="pl-name" data-keep="name" maxlength="12" placeholder="이름을 적어 주세요" autocomplete="nickname" enterkeyhint="done" value="${esc(name)}">
         <div class="pl-label">함께 걸을 말</div>
         <div class="pl-token-grid" id="pl-home-tokens">${homeTokensHTML()}</div>
-        ${btn("create", "새 방 만들기", { cls: "pl-btn-gold pl-btn-lg" })}
+        ${btn("create", "새 방 만들기", { cls: "pl-btn-cta pl-btn-lg" })}
         <div class="pl-or"><span>또는 방 코드로 참가</span></div>
         <div class="pl-join-row">
           <input class="pl-input pl-code-input" id="pl-code" data-input="code" maxlength="5" placeholder="ABCDE" autocapitalize="characters" autocomplete="off" spellcheck="false" enterkeyhint="go" value="${esc(code || "")}" aria-label="방 코드">
-          ${btn("join", "참가하기", { cls: "pl-btn-night" })}
+          ${btn("join", "참가하기", { cls: "pl-btn-blue" })}
         </div>
         <div class="pl-pin-row" id="pl-pin-row" hidden>
           <input class="pl-input pl-pin-input" id="pl-pin" data-input="pin" maxlength="4" inputmode="numeric" pattern="[0-9]*" placeholder="PIN 4자리" autocomplete="off" aria-label="PIN (다른 폰에서 이어할 때)">
@@ -346,8 +425,8 @@
       </div>
       <section class="pl-saved" id="pl-saved" hidden></section>
       <div class="pl-home-links">
-        ${btn("rules", "📖 게임 방법 보기", { cls: "pl-btn-link" })}
-        ${last && last.code ? btn("resumeLast", `↩︎ ${esc(last.code)} 방으로 돌아가기`, { cls: "pl-btn-link" }) : ""}
+        ${btn("rules", `${icon("book")}<span>게임 방법 보기</span>`, { cls: "pl-btn-glass" })}
+        ${last && last.code ? btn("resumeLast", `${icon("back")}<span>${esc(last.code)} 방으로 돌아가기</span>`, { cls: "pl-btn-glass" }) : ""}
       </div>
       <p class="pl-home-foot">${esc(T().tagline || "")}</p>
     </div>`;
@@ -367,19 +446,19 @@
       S.saved = list;
       box.hidden = !list.length;
       if (!list.length) { box.innerHTML = ""; return; }
-      box.innerHTML = `<h3 class="pl-saved-h">↩︎ 이어하기 <small>이 폰에서 하던 순례</small></h3>
+      box.innerHTML = `<h3 class="pl-h3">이어하기 <small>이 폰에서 하던 순례</small></h3>
         <div class="pl-saved-list">${list.map((g) => `<button type="button" class="pl-saved-row" data-act="resumeGame" data-arg="${esc(g.code)}" data-bk="resumeGame:${esc(g.code)}">
           <span class="pl-saved-code">${esc(g.code)}</span>
           <span class="pl-saved-main"><b>${esc(g.name || "")}</b><small>${esc(relTime(g.at))}</small></span>
-          <span class="pl-saved-go">이어하기 →</span><span class="pl-spin" aria-hidden="true"></span></button>`).join("")}</div>`;
+          <span class="pl-saved-go">이어하기${icon("arrow")}</span><span class="pl-spin" aria-hidden="true"></span></button>`).join("")}</div>`;
     }).catch(() => { /* ignore */ });
   }
   function pinPrompt(code, name, why) {
     S.pinOpen = true;
-    openModal(`<div class="pl-modal-title">🔑 PIN으로 이어하기</div>
+    openModal(`<div class="pl-modal-ico">${icon("key")}</div><div class="pl-modal-title">PIN으로 이어하기</div>
       <div class="pl-modal-text">${esc(why || "이 폰은 그 방에 처음이에요.")}<br>방 <b>${esc(code)}</b>에서 <b>${esc(name || "")}</b>님이 쓰던 PIN 4자리를 적어 주세요.<br><small>PIN은 게임 중 메뉴에서 볼 수 있어요.</small></div>
       <input class="pl-input pl-pin-input pl-pin-modal" id="pl-pin-m" data-input="pin" maxlength="4" inputmode="numeric" pattern="[0-9]*" placeholder="● ● ● ●" autocomplete="off" aria-label="PIN">
-      <div class="pl-modal-btns">${btn("modalCancel", "취소", { cls: "pl-btn-ghost" })}${btn("pinJoin", "이어하기", { cls: "pl-btn-gold", arg: code + ":" + (name || "") })}</div>`, { resolve: () => { S.pinOpen = false; } });
+      <div class="pl-modal-btns">${btn("modalCancel", "취소", { cls: "pl-btn-ghost" })}${btn("pinJoin", "이어하기", { cls: "pl-btn-cta", arg: code + ":" + (name || "") })}</div>`, { resolve: () => { S.pinOpen = false; } });
     setTimeout(() => { const i = document.getElementById("pl-pin-m"); if (i) i.focus(); }, 320);
   }
   function safe(f) { try { return f(); } catch (e) { return null; } }
@@ -428,14 +507,14 @@
     const startWhy = players.length < 2 ? "2명 이상 모여야 시작할 수 있어요" : !nonHostReady ? "모두 준비를 마쳐야 시작할 수 있어요" : null;
     const rows = players.map((p) => `
       <div class="pl-lp${p.online === false && !p.isBot ? " is-off" : ""}${p.id === v.meId ? " is-me" : ""}${p.isBot ? " is-bot" : ""}" style="--pc:${p.color}">
-        <div class="pl-av">${tokenImg(p.tokenKey)}${p.isBot ? `<i class="pl-bot-badge" title="AI">${botImg()}</i>` : '<i class="pl-dot"></i>'}</div>
-        <div class="pl-lp-main"><div class="pl-lp-name">${esc(p.name)}${p.id === v.meId ? " <em>나</em>" : ""}${p.isHost || p.id === v.hostId ? ' <span class="pl-crown" title="방장">👑</span>' : ""}</div>
+        <div class="pl-av">${tokenImg(p.tokenKey)}${p.isBot ? `<i class="pl-bot-badge">${botImg()}</i>` : '<i class="pl-dot"></i>'}</div>
+        <div class="pl-lp-main"><div class="pl-lp-name">${esc(p.name)}${p.id === v.meId ? " <em>나</em>" : ""}</div>
           <div class="pl-lp-sub">${p.isBot ? "AI 순례자 · 스스로 굴리고 사고팔아요" : esc((toks[p.tokenKey] || {}).name || "")}${p.online === false && !p.isBot ? " · 연결 끊김" : ""}</div></div>
-        <div class="pl-lp-state">${p.id === v.hostId ? '<span class="pl-tag gold">방장</span>' : p.isBot ? '<span class="pl-tag night">AI</span>' : p.ready ? '<span class="pl-tag green">준비 완료</span>' : '<span class="pl-tag">준비 중</span>'}</div>
-        ${amHost && p.id !== v.meId ? btn("kick", p.isBot ? "빼기" : "내보내기", { arg: p.id, cls: "pl-btn-xs pl-btn-ghost" }) : ""}
+        <div class="pl-lp-state">${p.id === v.hostId ? `<span class="pl-tag gold">${icon("crown")}방장</span>` : p.isBot ? '<span class="pl-tag blue">AI</span>' : p.ready ? `<span class="pl-tag green">${icon("check")}준비 완료</span>` : '<span class="pl-tag">준비 중</span>'}</div>
+        ${amHost && p.id !== v.meId ? btn("kick", p.isBot ? "빼기" : "내보내기", { arg: p.id, cls: "pl-btn-xs pl-btn-ghost danger" }) : ""}
       </div>`).join("");
     const canBot = amHost && players.length < maxP && typeof (S.api || {}).addBot === "function";
-    const botRow = amHost ? `<div class="pl-addbot">${btn("addBot", `${botImg("pl-bot-img sm")} AI 순례자 추가`, { cls: "pl-btn-night", why: players.length >= maxP ? `${maxP}명이 가득 찼어요` : canBot ? null : "지금은 AI를 추가할 수 없어요" })}<small>사람이 모자라면 AI가 함께 걸어요</small></div>` : "";
+    const botRow = amHost ? `<div class="pl-addbot">${btn("addBot", `${botImg("pl-bot-img sm")}<span>AI 순례자 추가</span>`, { cls: "pl-btn-white", why: players.length >= maxP ? `${maxP}명이 가득 찼어요` : canBot ? null : "지금은 AI를 추가할 수 없어요" })}<small>사람이 모자라면 AI가 함께 걸어요</small></div>` : "";
     const empty = Array.from({ length: Math.max(0, Math.min(maxP, Math.max(3, players.length + 1)) - players.length) }, () =>
       `<div class="pl-lp is-empty"><div class="pl-av"></div><div class="pl-lp-main"><div class="pl-lp-name">빈 자리</div><div class="pl-lp-sub">친구를 기다리는 중…</div></div></div>`).join("");
     const tokGrid = Object.keys(toks).map((k) => {
@@ -464,7 +543,7 @@
     }).join("")}</div>`;
     const settings = `
       <div class="pl-set-row"><div class="pl-set-l"><b>시작 달란트</b><small>모두 같은 금액으로 출발해요</small></div>
-        ${amHost ? `<div class="pl-stepper">${btn("money", "−", { arg: -100, cls: "pl-btn-xs pl-btn-ghost" })}<span class="pl-step-val">${fmt(set.startMoney || 1600)}</span>${btn("money", "+", { arg: 100, cls: "pl-btn-xs pl-btn-ghost" })}</div>` : `<span class="pl-set-v">${fmt(set.startMoney || 1600)} ${cur()}</span>`}</div>
+        ${amHost ? `<div class="pl-stepper">${btn("money", icon("minus"), { arg: -100, cls: "pl-step-b", title: "100 줄이기", why: (set.startMoney || 1600) <= 1000 ? "1,000보다 적게는 정할 수 없어요" : null })}<span class="pl-step-val">${fmt(set.startMoney || 1600)}</span>${btn("money", icon("plus"), { arg: 100, cls: "pl-step-b", title: "100 늘리기", why: (set.startMoney || 1600) >= 3000 ? "3,000보다 많이는 정할 수 없어요" : null })}</div>` : `<span class="pl-set-v">${fmt(set.startMoney || 1600)} ${cur()}</span>`}</div>
       <div class="pl-set-row col"><div class="pl-set-l"><b>라운드 제한</b><small>정한 라운드가 끝나면 총자산으로 순위를 정해요</small></div>
         <div class="pl-seg">${rl.map((n) => amHost ? `<button type="button" class="pl-seg-b${(set.roundLimit || 0) === n ? " is-on" : ""}" data-act="setting" data-arg="roundLimit" data-val="${n}">${n ? n : "없음"}</button>` : `<span class="pl-seg-b${(set.roundLimit || 0) === n ? " is-on" : ""}">${n ? n : "없음"}</span>`).join("")}</div></div>
       ${toggle("auction", "경매", "아무도 사지 않은 땅은 바로 경매에 올려요")}
@@ -475,23 +554,23 @@
       ${toggle("wildernessRent", "광야에서도 통행료", "광야에 머무는 동안에도 내 땅의 통행료를 받아요")}`;
     return `
       <header class="pl-lob-hdr">
-        ${btn("leave", "← 나가기", { cls: "pl-btn-link" })}
+        ${btn("leave", `${icon("back")}<span>나가기</span>`, { cls: "pl-btn-glass pl-btn-sm" })}
         <span class="pl-lob-title">대기실</span>
-        ${btn("rules", "📖", { cls: "pl-btn-icon", title: "게임 방법" })}
+        ${iconBtn("rules", "book", "게임 방법")}
       </header>
       <section class="pl-card pl-code-card">
         <div class="pl-code-label">방 코드</div>
-        <div class="pl-code-big" data-act="copyCode" title="눌러서 복사">${String(v.code || "").split("").map((c) => `<span>${esc(c)}</span>`).join("")}</div>
-        <div class="pl-code-btns">${btn("share", "🔗 초대 링크 보내기", { cls: "pl-btn-gold" })}${btn("copyCode", "코드 복사", { cls: "pl-btn-ghost" })}</div>
-        <p class="pl-code-hint">친구에게 코드나 링크를 보내 주세요 · ${players.length}/${maxP}명</p>
+        <div class="pl-code-big" data-act="copyCode" role="button" tabindex="0" aria-label="방 코드 ${esc(v.code)} 복사">${String(v.code || "").split("").map((c) => `<span>${esc(c)}</span>`).join("")}</div>
+        <div class="pl-code-btns">${btn("share", `${icon("link")}<span>초대 링크 보내기</span>`, { cls: "pl-btn-blue" })}${btn("copyCode", `${icon("copy")}<span>코드 복사</span>`, { cls: "pl-btn-white" })}</div>
+        <p class="pl-code-hint">친구에게 코드나 링크를 보내 주세요</p>
       </section>
-      <section class="pl-card"><h3 class="pl-h3">순례자들 <small>${players.length}/${maxP}</small></h3><div class="pl-lp-list">${rows}${empty}</div>${botRow}</section>
+      <section class="pl-card"><h3 class="pl-h3">순례자들 <small>${players.length}/${maxP}명</small></h3><div class="pl-lp-list">${rows}${empty}</div>${botRow}</section>
       <section class="pl-card"><h3 class="pl-h3">내 말 고르기</h3><div class="pl-token-grid">${tokGrid}</div></section>
-      <section class="pl-card"><h3 class="pl-h3">게임 방식 ${amHost ? '<small>방장이 골라요</small>' : '<small>방장이 정해요</small>'}</h3>${modePick}</section>
-      <section class="pl-card"><h3 class="pl-h3">게임 설정 ${amHost ? '<small>방장만 바꿀 수 있어요</small>' : '<small>방장이 정해요</small>'}</h3>${settings}</section>
+      <section class="pl-card"><h3 class="pl-h3">게임 방식 <small>${amHost ? "방장이 골라요" : "방장이 정해요"}</small></h3>${modePick}</section>
+      <section class="pl-card pl-card-list"><h3 class="pl-h3">게임 설정 <small>${amHost ? "방장만 바꿀 수 있어요" : "방장이 정해요"}</small></h3>${settings}</section>
       <div class="pl-lob-foot">
-        ${amHost ? btn("start", "🎲 " + esc(terms().start || "게임 시작"), { cls: "pl-btn-gold pl-btn-lg", why: startWhy })
-          : btn("ready", me.ready ? "✓ " + esc(terms().ready || "준비 완료") + " <small>(누르면 취소)</small>" : esc(terms().notReady || "준비하기"), { cls: (me.ready ? "pl-btn-green" : "pl-btn-gold") + " pl-btn-lg" })}
+        ${amHost ? btn("start", `${diceImg()}<span>${esc(terms().start || "게임 시작")}</span>`, { cls: "pl-btn-cta pl-btn-lg", why: startWhy })
+          : btn("ready", me.ready ? `${icon("check")}<span>${esc(terms().ready || "준비 완료")}</span><small>누르면 취소</small>` : esc(terms().notReady || "준비하기"), { cls: (me.ready ? "pl-btn-go" : "pl-btn-cta") + " pl-btn-lg" })}
         <p class="pl-lob-note">${amHost ? (startWhy || "모두 준비됐어요! 시작해 볼까요?") : me.ready ? "방장이 시작하기를 기다리는 중이에요" : "준비가 되면 버튼을 눌러 주세요"}</p>
       </div>`;
   }
@@ -522,90 +601,140 @@
     S.root.classList.add("pl-in-game");
     S.endHidden = false;
     S.stage.innerHTML = `
-    <div class="pl-screen pl-game">
-      <header class="pl-hdr">
-        ${btn("menu", "☰", { cls: "pl-btn-icon", title: "메뉴" })}
-        <div class="pl-hdr-mid"><span class="pl-hdr-title">${esc(T().title || "약속의 땅")}<i class="pl-mode-badge" id="pl-mode-badge" hidden>무제한</i></span><span class="pl-hdr-sub" id="pl-hdr-sub"></span></div>
-        <div class="pl-hdr-r">
-          <button type="button" class="pl-zoom-b${S.zoom ? " is-on" : ""}" data-act="zoom" aria-pressed="${S.zoom}" aria-label="판 확대"><span>${S.zoom ? "⤡" : "🔍"}</span><b>${S.zoom ? "전체" : "확대"}</b></button>
-          ${btn("sound", S.sound ? "🔊" : "🔇", { cls: "pl-btn-icon", title: "소리" })}
+    <div class="pl-screen pl-game${S.flat ? " is-flat" : ""}">
+      <header class="pl-hud-wrap">
+        <div class="pl-hud" id="pl-hud">
+          <div class="pl-hud-row">
+            ${iconBtn("menu", "menu", "메뉴")}
+            <div class="pl-hud-mid"><span class="pl-hud-title">${esc(T().title || "약속의 땅")}<i class="pl-mode-badge" id="pl-mode-badge" hidden>무제한</i></span><span class="pl-hud-sub" id="pl-hdr-sub"></span></div>
+            <div class="pl-hud-r" id="pl-viewbtns"></div>
+          </div>
+          <div class="pl-strip" id="pl-strip" aria-label="순례자"></div>
         </div>
+        <div class="pl-ticker" id="pl-caption" aria-live="polite"></div>
       </header>
-      <div class="pl-strip" id="pl-strip"></div>
-      <div class="pl-board-wrap"><div class="pl-board-view" id="pl-view"><div class="pl-board" id="pl-board"></div></div></div>
-      <div class="pl-panel-wrap"><div class="pl-panel-host" id="pl-panel"></div></div>
-      <nav class="pl-toolbar">
-        <button type="button" class="pl-tool" data-act="assets"><span>💼</span><b>내 자산</b></button>
-        <button type="button" class="pl-tool" data-act="trade"><span>🤝</span><b>거래</b><i class="pl-badge" id="pl-trade-badge" hidden></i></button>
-        <button type="button" class="pl-tool" data-act="emotes"><span>🙏</span><b>마음 표현</b></button>
-        <button type="button" class="pl-tool" data-act="log"><span>📜</span><b>기록</b></button>
-      </nav>
+      <div class="pl-dock" id="pl-dock">
+        <div class="pl-panel-host" id="pl-panel"></div>
+        <nav class="pl-toolbar" aria-label="게임 도구">
+          <button type="button" class="pl-tool" data-act="assets">${icon("bag")}<b>내 자산</b></button>
+          <button type="button" class="pl-tool" data-act="trade">${icon("swap")}<b>거래</b><i class="pl-badge" id="pl-trade-badge" hidden></i></button>
+          <button type="button" class="pl-tool" data-act="emotes">${icon("smile")}<b>마음 표현</b></button>
+          <button type="button" class="pl-tool" data-act="log">${icon("list")}<b>기록</b></button>
+        </nav>
+      </div>
+      <div class="pl-boardview" id="pl-view" role="region" aria-label="게임판 · 끌어서 둘러보고 두 손가락으로 확대해요">
+        <div class="pl-camera" id="pl-cam"><div class="pl-board" id="pl-board"></div></div>
+      </div>
       <div class="pl-end-host" id="pl-end"></div>
       <div class="pl-pause-host" id="pl-pause"></div>
     </div>`;
-    S.stage.querySelector(".pl-game").classList.toggle("is-zoom", S.zoom);
     S.boardEl = document.getElementById("pl-board");
     S.viewEl = document.getElementById("pl-view");
+    S.camEl = document.getElementById("pl-cam");
     S.pausedKey = "";
     S.stripEl = document.getElementById("pl-strip");
     S.panelEl = document.getElementById("pl-panel");
     S.stripKey = "";
+    S.cam.mode = S.cam.base;
+    S.cam.pt = null;
     buildBoard();
+    if (S.ro) { try { S.ro.disconnect(); S.ro.observe(document.getElementById("pl-dock")); S.ro.observe(document.getElementById("pl-hud")); } catch (e) { /* ignore */ } }
+    renderViewBtns();
+    bindCamGestures(S.viewEl);
     fxInit();
+    requestAnimationFrame(() => applyCam(true));
   }
 
+  // ---------- board plane ----------
+  // ink or white text on a coloured band, whichever reads better
+  function inkOn(hex) {
+    const m = /^#?([0-9a-f]{6})$/i.exec(String(hex || ""));
+    if (!m) return "#14213d";
+    const n = parseInt(m[1], 16);
+    const lin = (c) => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
+    const L = 0.2126 * lin(n >> 16) + 0.7152 * lin((n >> 8) & 255) + 0.0722 * lin(n & 255);
+    // contrast against ink (#14213d, L≈0.016) vs white; prefer ink unless white is clearly better
+    return (L + 0.05) / 0.066 >= 1.05 / (L + 0.05) * 0.9 ? "#14213d" : "#ffffff";
+  }
+  function sqLabel(q, i) {
+    const g = q.group && GRP(q.group);
+    const bits = [q.name];
+    if (g) bits.push(g.name);
+    if (q.price) bits.push(`${fmt(q.price)}${cur()}`);
+    if (q.type === "tax") bits.push(`헌금 ${fmt(q.amount)}${cur()}`);
+    return bits.join(", ") + " · 눌러서 자세히 보기";
+  }
   function buildBoard() {
     const b = S.boardEl;
     const sqs = BD().SQUARES || [];
-    const s = SIDE(), g1 = s + 1;
-    const corners = { 0: "br", [s]: "bl", [2 * s]: "tl", [3 * s]: "tr" };
-    // the ring: corners 1.5 units, the s−1 squares between them 1 unit each
-    b.style.setProperty("--units", String(s + 2));
-    b.style.gridTemplateColumns = b.style.gridTemplateRows = `1.5fr repeat(${s - 1}, 1fr) 1.5fr`;
-    let html = "";
+    const U = CU(), C = 1.5 * U;
+    b.style.width = b.style.height = BOARD_PX + "px";
+    b.style.marginLeft = b.style.marginTop = -BOARD_PX / 2 + "px";
+    b.style.setProperty("--u", U.toFixed(2) + "px");
+    b.style.setProperty("--band", BAND() + "px");
+    b.style.setProperty("--persp", PERSP + "px");
+    b.style.setProperty("--mat", MAT + "px");
+    setTiltVar();
+    let html = `<div class="pl-mat" aria-hidden="true"></div><div class="pl-slab" aria-hidden="true"></div>`;
+    const salary = (BD().RULES || {}).salary || 200;
     sqs.forEach((q, i) => {
-      const [r, c] = gridPos(i);
-      const side = sideOf(i);
+      const bx = sqBox(i);
+      const side = bx.side;
       const g = q.group && GRP(q.group);
       let inner = "";
       if (side === "corner") {
-        inner = `<div class="pl-corner-art">${tileImg(q, i)}</div><div class="pl-corner-name">${esc(q.name)}</div>${q.type === "start" ? `<div class="pl-corner-sub">만나 +${(BD().RULES || {}).salary || 200}</div>` : ""}`;
+        inner = `<div class="pl-corner-art">${tileImg(q, i)}</div><div class="pl-corner-name">${esc(q.name)}</div>${q.type === "start" ? `<div class="pl-corner-sub">만나 +${salary}</div>` : ""}`;
       } else if (q.type === "property") {
-        inner = `<div class="pl-band" style="--c:${g ? g.color : "#999"}"><div class="pl-bld"></div></div>
-          <div class="pl-sq-body">${sqNameHTML(q.name)}<div class="pl-sq-price">${fmt(q.price)}</div></div>`;
+        inner = `<div class="pl-band"></div><div class="pl-sq-body">${sqNameHTML(q.name)}<div class="pl-price">${fmt(q.price)}</div></div>`;
       } else if (q.type === "road" || q.type === "utility") {
-        inner = `<div class="pl-sq-body pl-sq-iconic"><div class="pl-sq-icon">${tileImg(q, i)}</div>${sqNameHTML(q.name)}<div class="pl-sq-price">${fmt(q.price)}</div></div>`;
+        inner = `<div class="pl-sq-body"><div class="pl-sq-icon">${tileImg(q, i)}</div>${sqNameHTML(q.name)}<div class="pl-price">${fmt(q.price)}</div></div>`;
       } else if (q.type === "card") {
-        inner = `<div class="pl-sq-body pl-sq-iconic"><div class="pl-sq-icon">${tileImg(q, i)}</div>${sqNameHTML(nameLines(q.name)[0])}</div>`;
+        inner = `<div class="pl-sq-body"><div class="pl-sq-icon">${tileImg(q, i)}</div>${sqNameHTML(nameLines(q.name)[0])}</div>`;
       } else if (q.type === "tax") {
-        inner = `<div class="pl-sq-body pl-sq-iconic"><div class="pl-sq-icon">${tileImg(q, i)}</div>${sqNameHTML(q.name)}<div class="pl-sq-price">−${fmt(q.amount)}</div></div>`;
+        inner = `<div class="pl-sq-body"><div class="pl-sq-icon">${tileImg(q, i)}</div>${sqNameHTML(q.name)}<div class="pl-price is-pay">−${fmt(q.amount)}</div></div>`;
       } else {
         inner = `<div class="pl-sq-body">${sqNameHTML(q.name)}</div>`;
       }
-      html += `<div class="pl-sq pl-${side}${corners[i] ? " pl-k-" + corners[i] : ""} pl-t-${q.type}${q.deck ? " pl-d-" + q.deck : ""}" data-act="sq" data-arg="${i}" data-sq="${i}" style="grid-row:${r};grid-column:${c}" role="button" aria-label="${esc(q.name)}">${inner}<i class="pl-own"></i><i class="pl-mort">저당</i></div>`;
+      const col = g ? g.color : sqColor(i);
+      html += `<div class="pl-sq pl-${side} pl-t-${q.type}${q.deck ? " pl-d-" + q.deck : ""}" data-act="sq" data-arg="${i}" data-i="${i}" data-sq="${i}" role="button" tabindex="0" aria-label="${esc(sqLabel(q, i))}"
+        style="left:${(bx.x + 3).toFixed(1)}px;top:${(bx.y + 3).toFixed(1)}px;width:${(bx.w - 6).toFixed(1)}px;height:${(bx.h - 6).toFixed(1)}px;--c:${col};--ci:${inkOn(col)}">${inner}<i class="pl-own"></i><i class="pl-mort"><span>저당</span></i></div>`;
     });
     const decks = BD().DECKS || {};
+    const deck = (k, emoji) => `<button type="button" class="pl-deck pl-deck-${k}" data-deck="${k}" data-act="deckInfo" data-arg="${k}" aria-label="${esc((decks[k] || {}).name || "")} 보기">
+        <span class="pl-deck-pile">${imgTag(ASSET + "cards/" + k + "-back.svg", emoji, "pl-deck-img")}</span><span class="pl-deck-name">${esc((decks[k] || {}).name || (k === "word" ? "말씀 카드" : "은혜 카드"))}</span></button>`;
     html += `
-      <div class="pl-center" id="pl-center" style="grid-area:2 / 2 / ${g1} / ${g1}">
+      <div class="pl-center" id="pl-center" style="left:${C.toFixed(1)}px;top:${C.toFixed(1)}px;width:${(BOARD_PX - 2 * C).toFixed(1)}px;height:${(BOARD_PX - 2 * C).toFixed(1)}px">
         <div class="pl-center-art" style="background-image:url('${ASSET}board-center.svg')"></div>
-        <div class="pl-supply" id="pl-supply" hidden title="은행에 남은 건물"></div>
-        <div class="pl-center-title">${esc(T().title || "약속의 땅")}</div>
-        <div class="pl-deck pl-deck-grace" data-deck="grace" data-act="deckInfo" data-arg="grace">${imgTag(ASSET + "cards/grace-back.svg", "✨", "pl-deck-img")}<span>${esc((decks.grace || {}).name || "은혜 카드")}</span></div>
-        <div class="pl-deck pl-deck-word" data-deck="word" data-act="deckInfo" data-arg="word">${imgTag(ASSET + "cards/word-back.svg", "📖", "pl-deck-img")}<span>${esc((decks.word || {}).name || "말씀 카드")}</span></div>
-        <div class="pl-dice" id="pl-dice">${dieHTML(0)}${dieHTML(0)}</div>
-        <div class="pl-pot" id="pl-pot" hidden>🫙 ${esc(terms().pot || "구제함")} <b>0</b>${cur()}</div>
-        <div class="pl-caption" id="pl-caption" aria-live="polite"></div>
+        <div class="pl-center-title">${imgTag(ASSET + "logo.svg", "", "pl-center-logo", T().title || "약속의 땅")}</div>
+        ${deck("grace", "✨")}${deck("word", "📖")}
+        <div class="pl-dice" id="pl-dice" aria-hidden="true">${dieHTML(0)}${dieHTML(0)}</div>
+        <div class="pl-center-chips">
+          <div class="pl-supply" id="pl-supply" hidden></div>
+          <div class="pl-pot" id="pl-pot" hidden>${coinImg()}<span>${esc(terms().pot || "구제함")}</span><b>0</b></div>
+        </div>
       </div>
+      <div class="pl-blds" id="pl-blds"></div>
       <div class="pl-tokens" id="pl-tokens"></div>`;
     b.innerHTML = html;
+    // the logo image falls back to plain text
+    const lg = b.querySelector(".pl-center-title .pl-emo");
+    if (lg) lg.textContent = T().title || "약속의 땅";
     S.sqEls = Array.from(b.querySelectorAll(".pl-sq"));
     S.potEl = b.querySelector("#pl-pot");
     S.tokenLayer = b.querySelector("#pl-tokens");
+    S.bldLayer = b.querySelector("#pl-blds");
     S.tokenEls = {};
+    S.bldEls = {};
   }
+  function setTiltVar() {
+    if (S.boardEl) S.boardEl.style.setProperty("--tilt", tiltDeg() + "deg");
+    const g = S.stage && S.stage.querySelector(".pl-game");
+    if (g) g.classList.toggle("is-flat", !!S.flat);
+  }
+  const tiltDeg = () => (S.flat ? 0 : TILT_3D);
 
   // ----- squares (from S.disp.squares) -----
-  function renderSquare(i) {
+  function renderSquare(i, pop) {
     const el = S.sqEls[i];
     if (!el) return;
     const st = S.disp.squares[i];
@@ -616,12 +745,39 @@
     el.style.setProperty("--oc", owned ? colorOf(st.ownerId) : "transparent");
     const lv = owned ? st.level || 0 : 0;
     if (el.dataset.level !== String(lv)) {
+      const before = Number(el.dataset.level || 0);
       el.dataset.level = String(lv);
-      const bld = el.querySelector(".pl-bld");
-      if (bld) {
-        bld.innerHTML = lv >= 5 ? imgTag(ASSET + "buildings/temple.svg", "⛪", "pl-b-temple")
-          : Array.from({ length: lv }, () => imgTag(ASSET + "buildings/house.svg", "🏠", "pl-b-house")).join("");
-      }
+      renderBuildings(i, lv, pop || lv > before);
+    }
+  }
+  // buildings stand upright on the colour band (each one counter-rotated like the tokens)
+  function renderBuildings(i, lv, pop) {
+    const old = S.bldEls[i] || [];
+    old.forEach((e) => e.remove());
+    S.bldEls[i] = [];
+    if (!lv || !S.bldLayer) return;
+    const bx = sqBox(i), band = BAND();
+    const n = lv >= 5 ? 1 : lv;
+    let a, c0, len, horiz;
+    if (bx.side === "bottom") { horiz = true; c0 = bx.y + band / 2 + 4; a = bx.x; len = bx.w; }
+    else if (bx.side === "top") { horiz = true; c0 = bx.y + bx.h - band / 2 - 4; a = bx.x; len = bx.w; }
+    else if (bx.side === "left") { horiz = false; c0 = bx.x + bx.w - band / 2 - 4; a = bx.y; len = bx.h; }
+    else if (bx.side === "right") { horiz = false; c0 = bx.x + band / 2 + 4; a = bx.y; len = bx.h; }
+    else return;
+    const pad = len * 0.16;
+    for (let k = 0; k < n; k++) {
+      const t = a + pad + (len - 2 * pad) * (n === 1 ? 0.5 : k / (n - 1));
+      const x = horiz ? t : c0, y = horiz ? c0 : t;
+      const el = document.createElement("div");
+      el.className = "pl-bldg" + (lv >= 5 ? " is-temple" : "") + (pop ? " is-pop" : "");
+      el.dataset.i = String(i);
+      el.style.setProperty("--tx", x.toFixed(1) + "px");
+      el.style.setProperty("--ty", y.toFixed(1) + "px");
+      el.style.zIndex = String(Math.round(y));
+      el.innerHTML = `<span class="pl-bldg-stand">${lv >= 5 ? imgTag(ASSET + "buildings/temple.svg", "⛪", "pl-b-temple", "성전") : imgTag(ASSET + "buildings/house.svg", "🏠", "pl-b-house", "기도처")}</span>`;
+      S.bldLayer.appendChild(el);
+      S.bldEls[i].push(el);
+      if (pop) setTimeout(() => el.classList.remove("is-pop"), 700);
     }
   }
   function renderSquares() {
@@ -631,7 +787,8 @@
     S.sqEls.forEach((el, i) => el.classList.toggle("is-target", target === i && !S.playing));
   }
 
-  // ----- tokens (from S.disp.pos) -----
+  // ----- tokens (from S.disp.pos); positioned by --tx/--ty in board units (FX contract) -----
+  const TOKEN_PX = 60;
   function ensureTokens() {
     const v = S.view;
     if (!v || !S.tokenLayer) return;
@@ -647,13 +804,20 @@
       if (el.dataset.k !== p.tokenKey + p.color) {
         el.dataset.k = p.tokenKey + p.color;
         el.style.setProperty("--pc", p.color);
-        el.innerHTML = `<span class="pl-token-ring"></span>${tokenImg(p.tokenKey, "pl-token-img")}<span class="pl-token-shadow"></span>`;
+        el.innerHTML = `<span class="pl-token-shadow"></span><span class="pl-token-ring"></span><span class="pl-token-stand"><span class="pl-token-fig"><span class="pl-token-base"></span>${tokenImg(p.tokenKey, "pl-token-img")}</span></span>`;
       }
     });
     Object.keys(S.tokenEls).forEach((id) => { if (!P(id)) { S.tokenEls[id].remove(); delete S.tokenEls[id]; } });
   }
+  // a point a little toward the board centre (inner) or the outer edge of a corner tile
+  function cornerSpot(i, inner) {
+    const c = sqCenter(i), m = BOARD_PX / 2;
+    const dx = m - c.x, dy = m - c.y, d = Math.hypot(dx, dy) || 1;
+    const k = CU() * (inner ? 0.36 : -0.22);
+    return { x: c.x + (dx / d) * k, y: c.y + (dy / d) * k };
+  }
   function layoutTokens(instant) {
-    if (!S.boardEl || !S.sqEls.length) return;
+    if (!S.boardEl || !S.sqEls.length || !S.view) return;
     ensureTokens();
     const groups = {};
     (S.view.players || []).forEach((p) => {
@@ -666,48 +830,213 @@
       const jailed = !!S.disp.jail[p.id] && pos === WILD();
       el.classList.toggle("is-jailed", jailed);
       el.classList.toggle("is-turn", p.id === S.disp.turnId);
+      el.classList.toggle("is-me", p.id === S.meId);
       const key = pos + (jailed ? "j" : "");
       (groups[key] = groups[key] || []).push({ p, el, pos, jailed });
     });
-    // token size from a regular (non-corner) square, so it scales with the ring
-    const ref = S.sqEls[1] || S.sqEls[0];
-    const ts = Math.max(12, Math.min(ref.offsetWidth, ref.offsetHeight) * 0.8);
     Object.values(groups).forEach((list) => {
       list.sort((a, b) => (a.p.id === S.disp.turnId) - (b.p.id === S.disp.turnId) || a.p.seat - b.p.seat);
       const n = list.length;
+      const size = n <= 1 ? 1 : n === 2 ? 0.86 : n <= 4 ? 0.74 : 0.62;
       list.forEach((t, k) => {
-        const cell = S.sqEls[t.pos];
-        if (!cell) return;
-        let cx = cell.offsetLeft + cell.offsetWidth / 2, cy = cell.offsetTop + cell.offsetHeight / 2;
-        if (t.pos === WILD()) { const d = cell.offsetWidth * 0.2; cx += t.jailed ? d : -d * 0.6; cy += t.jailed ? -d : d * 0.6; }
-        const [dx, dy] = fan(n, k, ts, cell);
+        const bx = sqBox(t.pos);
+        let c = sqCenter(t.pos);
+        if (t.pos === WILD() && bx.side === "corner") c = cornerSpot(t.pos, t.jailed);
+        const [dx, dy] = fan(n, k, TOKEN_PX * size, bx);
+        const x = c.x + dx, y = c.y + dy;
         if (instant) t.el.classList.add("no-trans");
         t.el.style.transform = "";
-        t.el.style.left = Math.round(cx + dx - ts / 2) + "px";
-        t.el.style.top = Math.round(cy + dy - ts / 2) + "px";
-        t.el.style.width = t.el.style.height = Math.round(ts) + "px";
-        t.el.style.zIndex = String(10 + k);
+        t.el.style.setProperty("--tx", x.toFixed(1) + "px");
+        t.el.style.setProperty("--ty", y.toFixed(1) + "px");
+        t.el.style.setProperty("--ts", (TOKEN_PX * size).toFixed(1) + "px");
+        t.el.style.zIndex = String(1000 + Math.round(y));
         if (instant) { void t.el.offsetWidth; t.el.classList.remove("no-trans"); }
       });
     });
   }
-  function fan(n, k, ts, cell) {
+  // spread tokens sharing a tile: a small grid inside the tile's standing area (board units)
+  function fan(n, k, ts, bx) {
     if (n <= 1) return [0, 0];
-    const wide = cell.offsetWidth >= cell.offsetHeight;
+    const wide = bx.w >= bx.h;
     const cols = n <= 2 ? (wide ? 2 : 1) : n <= 4 ? 2 : 3;
     const rows = Math.ceil(n / cols);
     const r = Math.floor(k / cols), c = k % cols;
-    const sx = Math.min(ts * 0.55, (cell.offsetWidth - ts) / Math.max(1, cols - 1) || ts * 0.4);
-    const sy = Math.min(ts * 0.5, (cell.offsetHeight - ts * 0.6) / Math.max(1, rows - 1) || ts * 0.4);
-    return [(c - (cols - 1) / 2) * Math.max(sx, ts * 0.32), (r - (rows - 1) / 2) * Math.max(sy, ts * 0.3)];
+    const sx = Math.min(ts * 0.78, (bx.w * 0.8) / cols);
+    const sy = Math.min(ts * 0.62, (bx.h * 0.7) / rows);
+    return [(c - (cols - 1) / 2) * sx, (r - (rows - 1) / 2) * sy];
   }
 
-  // ----- player strip -----
+  // ---------- camera (DESIGN.md: .pl-boardview > .pl-camera > .pl-board) ----------
+  // projected position of a board point, relative to the board centre, before the camera scale
+  function project(x, y) {
+    const t = tiltDeg() * Math.PI / 180, dx = x - BOARD_PX / 2, dy = y - BOARD_PX / 2;
+    const f = PERSP / Math.max(1, PERSP - dy * Math.sin(t));
+    return { x: dx * f, y: dy * Math.cos(t) * f };
+  }
+  // the free area between the HUD and the dock, in boardview pixels
+  function gapRect() {
+    const v = S.viewEl;
+    if (!v || !v.isConnected) return null;
+    const vr = v.getBoundingClientRect();
+    const W = vr.width || v.clientWidth || 0, H = vr.height || v.clientHeight || 0;
+    if (W < 20 || H < 20) return null;
+    let top = 0, bot = H;
+    const hud = document.getElementById("pl-hud"), dock = document.getElementById("pl-dock");
+    if (hud) { const r = hud.getBoundingClientRect(); if (r.height) top = Math.max(0, r.bottom - vr.top); }
+    if (dock) { const r = dock.getBoundingClientRect(); if (r.height) bot = Math.min(H, r.top - vr.top); }
+    if (bot - top < Math.min(220, H * 0.35)) { top = 0; bot = H; }
+    return { W, H, top, bot, cx: W / 2, cy: (top + bot) / 2, gw: W, gh: bot - top };
+  }
+  function camFit(g) {
+    const m = MAT + 10;
+    const pts = [[-m, -m], [BOARD_PX + m, -m], [-m, BOARD_PX + m + 30], [BOARD_PX + m, BOARD_PX + m + 30]].map((p) => project(p[0], p[1]));
+    const minX = Math.min.apply(null, pts.map((p) => p.x)), maxX = Math.max.apply(null, pts.map((p) => p.x));
+    const minY = Math.min.apply(null, pts.map((p) => p.y)), maxY = Math.max.apply(null, pts.map((p) => p.y));
+    const s = Math.max(0.05, Math.min((g.gw - 12) / (maxX - minX), (g.gh - 12) / (maxY - minY)));
+    return { s, x: g.cx - s * (minX + maxX) / 2, y: g.cy - s * (minY + maxY) / 2 };
+  }
+  function camTarget() {
+    const g = gapRect();
+    if (!g) return null;
+    const fit = camFit(g);
+    S.cam.fitS = fit.s;
+    if (S.cam.mode === "all") return fit;
+    if (S.cam.mode === "free") return { s: S.cam.s, x: S.cam.x, y: S.cam.y };
+    let pt = S.cam.pt;
+    if (!pt) {
+      const pid = S.cam.pid || S.disp.turnId || S.meId;
+      const pos = pid != null && S.disp.pos[pid] != null ? S.disp.pos[pid] : null;
+      pt = pos != null ? sqCenter(pos) : { x: BOARD_PX / 2, y: BOARD_PX / 2 };
+    }
+    const p = project(pt.x, pt.y);
+    // about five tiles across the screen, never closer than 1.15× and never further than the fit view
+    const s = Math.max(fit.s * 1.25, Math.min(1.15, g.gw / (CU() * 5.2)));
+    return { s, x: g.cx - s * p.x, y: g.cy - s * p.y + s * 26 };
+  }
+  function applyCam(instant) {
+    if (!S.camEl) return;
+    const t = camTarget();
+    if (!t || !isFinite(t.s) || !isFinite(t.x) || !isFinite(t.y)) return;
+    if (S.cam.mode !== "free") { S.cam.x = t.x; S.cam.y = t.y; S.cam.s = t.s; }
+    if (instant) S.camEl.classList.add("no-trans");
+    S.camEl.style.transform = `translate3d(${t.x.toFixed(1)}px, ${t.y.toFixed(1)}px, 0) scale(${t.s.toFixed(4)})`;
+    if (instant) { void S.camEl.offsetWidth; S.camEl.classList.remove("no-trans"); }
+  }
+  let camQueued = 0;
+  function camSoon() {
+    if (camQueued) return;
+    camQueued = requestAnimationFrame(() => { camQueued = 0; applyCam(false); });
+  }
+  function camStop() { S.cam.pt = null; }
+  // keep a player's token in view; a drag ("free") snaps back to the chosen view when play moves on
+  function camFollow(pid) {
+    if (S.screen !== "game") return;
+    if (S.cam.mode === "free") { S.cam.mode = S.cam.base; renderViewBtns(); }
+    S.cam.pid = pid;
+    S.cam.pt = null;
+    camSoon();
+  }
+  // FX calls this at every landing during a hop: follow the square and bounce the tile
+  function onHop(pid, i) {
+    i = Number(i);
+    const el = S.sqEls[i];
+    if (el) { el.classList.remove("is-bump"); void el.offsetWidth; el.classList.add("is-bump"); }
+    if (S.cam.mode === "follow" && (S.cam.pid == null || S.cam.pid === pid)) {
+      S.cam.pid = pid;
+      S.cam.pt = sqCenter(i);
+      applyCam(false);
+    }
+  }
+  function setCamMode(mode) {
+    S.cam.base = mode === "all" ? "all" : "follow";
+    S.cam.mode = S.cam.base;
+    S.cam.pt = null;
+    ls.set(LSK.cam, S.cam.base);
+    renderViewBtns();
+    applyCam(false);
+  }
+  function renderViewBtns() {
+    const box = document.getElementById("pl-viewbtns");
+    if (!box) return;
+    const all = S.cam.mode === "all";
+    const free = S.cam.mode === "free";
+    const html = `<button type="button" class="pl-vbtn" data-act="tilt" aria-pressed="${!S.flat}" aria-label="${S.flat ? "3D로 보기" : "평면으로 보기"}">${icon(S.flat ? "cube" : "flat")}<b>${S.flat ? "3D" : "평면"}</b></button>
+      <button type="button" class="pl-vbtn${free ? " is-hot" : ""}" data-act="camToggle" aria-label="${all || free ? "내 말 따라가기" : "판 전체 보기"}">${icon(all || free ? "target" : "expand")}<b>${all || free ? "따라가기" : "전체"}</b></button>`;
+    if (box._h !== html) { box._h = html; box.innerHTML = html; }
+  }
+  // drag to look around, pinch / wheel to zoom; taps still reach the tiles
+  function bindCamGestures(v) {
+    if (!v || v._cam) return;
+    v._cam = true;
+    const pts = new Map();
+    let st = null;
+    const local = (e) => { const r = v.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; };
+    const snap = () => {
+      const arr = Array.from(pts.values());
+      const mid = arr.length > 1 ? { x: (arr[0].x + arr[1].x) / 2, y: (arr[0].y + arr[1].y) / 2 } : arr[0];
+      const d = arr.length > 1 ? Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y) : 0;
+      st = { x: S.cam.x, y: S.cam.y, s: S.cam.s, mid, d, moved: st ? st.moved : false };
+    };
+    const clampS = (s) => Math.max((S.cam.fitS || 0.2) * 0.85, Math.min(2.4, s));
+    const setFree = (x, y, s) => {
+      if (S.cam.mode !== "free") { S.cam.mode = "free"; renderViewBtns(); }
+      S.cam.x = x; S.cam.y = y; S.cam.s = s;
+      S.camEl.classList.add("is-drag");
+      S.camEl.style.transform = `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) scale(${s.toFixed(4)})`;
+    };
+    v.addEventListener("pointerdown", (e) => {
+      if (e.button != null && e.button > 0) return;
+      pts.set(e.pointerId, local(e));
+      if (pts.size === 1) st = null;
+      snap();
+    });
+    v.addEventListener("pointermove", (e) => {
+      if (!pts.has(e.pointerId) || !st) return;
+      pts.set(e.pointerId, local(e));
+      const arr = Array.from(pts.values());
+      if (arr.length === 1) {
+        const dx = arr[0].x - st.mid.x, dy = arr[0].y - st.mid.y;
+        if (!st.moved && Math.hypot(dx, dy) < 9) return;
+        if (!st.moved) { st.moved = true; try { v.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ } }
+        setFree(st.x + dx, st.y + dy, st.s);
+      } else if (arr.length > 1 && st.d > 0) {
+        st.moved = true;
+        const mid = { x: (arr[0].x + arr[1].x) / 2, y: (arr[0].y + arr[1].y) / 2 };
+        const d = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
+        const s = clampS(st.s * d / st.d);
+        const k = s / st.s;
+        setFree(mid.x - (st.mid.x - st.x) * k, mid.y - (st.mid.y - st.y) * k, s);
+      }
+    });
+    const end = (e) => {
+      if (!pts.has(e.pointerId)) return;
+      pts.delete(e.pointerId);
+      const moved = st && st.moved;
+      if (pts.size) { snap(); return; }
+      if (moved) S.dragEndAt = Date.now();
+      st = null;
+      if (S.camEl) S.camEl.classList.remove("is-drag");
+    };
+    v.addEventListener("pointerup", end);
+    v.addEventListener("pointercancel", end);
+    v.addEventListener("wheel", (e) => {
+      if (!S.camEl) return;
+      e.preventDefault();
+      const p = local(e);
+      const s = clampS(S.cam.s * Math.exp(-e.deltaY * 0.0015));
+      const k = s / S.cam.s;
+      setFree(p.x - (p.x - S.cam.x) * k, p.y - (p.y - S.cam.y) * k, s);
+      clearTimeout(S.wheelT);
+      S.wheelT = setTimeout(() => { if (S.camEl) S.camEl.classList.remove("is-drag"); }, 160);
+    }, { passive: false });
+  }
+
+  // ----- player pills (HUD) -----
   function updateStrip() {
     const v = S.view;
     if (!v || !S.stripEl) return;
     const players = v.players || [];
-    const key = players.map((p) => p.id + p.tokenKey + p.color).join("|");
+    const key = players.map((p) => p.id + p.tokenKey + p.color + p.name).join("|");
     if (key !== S.stripKey) {
       S.stripKey = key;
       S.cashEls = {};
@@ -715,7 +1044,7 @@
         <button type="button" class="pl-pc" data-act="player" data-arg="${p.id}" data-pid="${p.id}" style="--pc:${p.color}">
           <span class="pl-pc-av">${tokenImg(p.tokenKey)}${p.isBot ? `<i class="pl-bot-badge">${botImg()}</i>` : '<i class="pl-dot"></i>'}</span>
           <span class="pl-pc-info"><span class="pl-pc-name">${esc(p.name)}</span>
-            <span class="pl-pc-cash"><b class="pl-cash" data-val="" data-cash="0">0</b><small>${cur()}</small></span></span>
+            <span class="pl-pc-cash">${coinImg()}<b class="pl-cash" data-val="" data-cash="0">0</b></span></span>
           <span class="pl-pc-badges"></span>
         </button>`).join("");
       players.forEach((p) => {
@@ -736,19 +1065,24 @@
       chip.classList.toggle("is-auto", isAuto(p));
       chip.classList.toggle("is-host", p.id === v.hostId);
       const badges = [];
-      if (p.id === v.hostId) badges.push('<i title="방장">👑</i>');
-      if (p.freeCards > 0) badges.push(`<i title="구원의 손길">🤲${p.freeCards > 1 ? p.freeCards : ""}</i>`);
-      if (S.disp.jail[p.id]) badges.push('<i title="광야">🏜️</i>');
-      if (p.auto && !p.isBot && !p.bankrupt) badges.push('<i class="pl-auto-tag" title="자동 진행">자동</i>');
-      if (p.bankrupt && S.disp.out[p.id]) badges.push(`<i class="pl-out-tag">${isEndless(v) ? "나감" : "파산"}</i>`);
+      const words = [];
+      if (p.id === v.hostId) { badges.push(`<i class="pl-pb pl-pb-host">${icon("crown")}</i>`); words.push("방장"); }
+      if (p.freeCards > 0) { badges.push(`<i class="pl-pb">🤲${p.freeCards > 1 ? p.freeCards : ""}</i>`); words.push(`구원의 손길 ${p.freeCards}장`); }
+      if (S.disp.jail[p.id]) { badges.push('<i class="pl-pb">광야</i>'); words.push("광야에 있어요"); }
+      if (p.auto && !p.isBot && !p.bankrupt) { badges.push('<i class="pl-pb pl-pb-auto">자동</i>'); words.push("자동 진행"); }
+      if (p.isBot) words.push("AI");
+      if (p.online === false && !p.isBot) { badges.push(`<i class="pl-pb pl-pb-off">${icon("wifiOff")}</i>`); words.push("연결 끊김"); }
+      if (p.bankrupt && S.disp.out[p.id]) { badges.push(`<i class="pl-pb pl-pb-out">${isEndless(v) ? "나감" : "파산"}</i>`); words.push(isEndless(v) ? "나감" : "파산"); }
       const bh = badges.join("");
       const bel = chip.querySelector(".pl-pc-badges");
       if (bel._h !== bh) { bel._h = bh; bel.innerHTML = bh; }
+      const label = `${p.name}${isMe(p.id) ? " (나)" : ""}, ${fmt(S.disp.cash[p.id] != null ? S.disp.cash[p.id] : p.cash)}${T().money || "달란트"}${turn ? ", 지금 차례" : ""}${words.length ? ", " + words.join(", ") : ""}`;
+      if (chip.getAttribute("aria-label") !== label) chip.setAttribute("aria-label", label);
       if (turn && S.lastTurnChip !== p.id) {
         S.lastTurnChip = p.id;
         if (S.stripEl.scrollWidth > S.stripEl.clientWidth + 4) {
           const left = chip.offsetLeft - (S.stripEl.clientWidth - chip.offsetWidth) / 2;
-          S.stripEl.scrollTo({ left, behavior: "smooth" });
+          try { S.stripEl.scrollTo({ left, behavior: "smooth" }); } catch (e) { S.stripEl.scrollLeft = left; }
         }
       }
     });
@@ -786,6 +1120,7 @@
     if (later) { d.classList.add("is-hidden"); S.diceTimer = setTimeout(() => d.classList.remove("is-hidden"), 2100); }
     else d.classList.remove("is-hidden");
   }
+  // the ticker under the HUD: the latest thing that happened, fades after a few seconds
   function setCaption(text) {
     const c = document.getElementById("pl-caption");
     if (!c || !text) return;
@@ -793,6 +1128,8 @@
     void c.offsetWidth;
     c.textContent = text;
     c.classList.add("show");
+    clearTimeout(S.capT);
+    S.capT = setTimeout(() => c.classList.remove("show"), 4200);
   }
   function updateCenter() {
     const v = S.view;
@@ -812,7 +1149,7 @@
       sup.hidden = !sp;
       if (sp) {
         const H = terms().house || "기도처", HT = terms().hotel || "성전";
-        const html = `<span class="${sp.house <= 0 ? "is-zero" : sp.house <= 4 ? "is-low" : ""}">${imgTag(`${ASSET}icons/supply-house.svg`, "🏠", "pl-sup-img", "")}<small>남은 ${H}</small><b>${fmt(sp.house)}</b></span><i></i><span class="${sp.hotel <= 0 ? "is-zero" : sp.hotel <= 2 ? "is-low" : ""}">${imgTag(`${ASSET}icons/supply-temple.svg`, "🏛️", "pl-sup-img", "")}<small>${HT}</small><b>${fmt(sp.hotel)}</b></span>`;
+        const html = `<span class="pl-sup-house ${sp.house <= 0 ? "is-zero" : sp.house <= 4 ? "is-low" : ""}">${imgTag(`${ASSET}icons/supply-house.svg`, "🏠", "pl-sup-img", "")}<small>남은 ${H}</small><b>${fmt(sp.house)}</b></span><i></i><span class="pl-sup-hotel ${sp.hotel <= 0 ? "is-zero" : sp.hotel <= 2 ? "is-low" : ""}">${imgTag(`${ASSET}icons/supply-temple.svg`, "🏛️", "pl-sup-img", "")}<small>${HT}</small><b>${fmt(sp.hotel)}</b></span>`;
         if (sup._h !== html) { sup._h = html; sup.innerHTML = html; }
       }
     }
@@ -861,6 +1198,7 @@
     renderSquares();
     layoutTokens(firstTime);
     updateCenter();
+    if (firstTime) applyCam(true); else camSoon();
   }
 
   // =====================================================================
@@ -881,9 +1219,14 @@
     while (S.queue.length) {
       const e = S.queue.shift();
       const fast = S.queue.length > 12 || document.hidden || S.screen !== "game";
+      // my own roll keeps the roll button on screen while the dice fly out of it
+      S.curEv = e;
+      if (e.type === "roll" && isMe(e.playerId) && e.purpose !== "card") updatePanel();
       try { await play(e, fast); } catch (err) { console.warn("event", e, err); }
+      if (e.type === "roll") { S.curEv = null; updatePanel(); }
       if (!fast) await wait(90);
     }
+    S.curEv = null;
     S.playing = false;
     S.root.classList.remove("pl-animating");
     finishQueue();
@@ -898,6 +1241,7 @@
     if (!v.paused) { checkFees(); checkTrades(); }
     else if (S.modal && (S.modal.feeSquare != null || S.modal.tradeId)) closeModal();
     if (v.phase === "ended") showEnd(v);
+    else { const h = document.getElementById("pl-end"); if (h && h.innerHTML) h.innerHTML = ""; }
   }
   function addLog(e) {
     const t = eventText(e);
@@ -943,11 +1287,11 @@
     // tones follow FX: turn | good | bad | info
     const p = fx("banner", 2600, text, { tone });
     if (p) return p;
-    tone = { turn: "night", good: "gold", bad: "red", info: "gold" }[tone] || "gold";
-    const host = S.boardEl;
+    tone = { turn: "blue", good: "go", bad: "red", info: "cta" }[tone] || "cta";
+    const host = S.stage && S.stage.querySelector(".pl-game");
     if (!host) return;
     const b = document.createElement("div");
-    b.className = "pl-banner tone-" + (tone || "gold");
+    b.className = "pl-banner tone-" + tone;
     b.innerHTML = `<span>${esc(text)}</span>`;
     host.appendChild(b);
     await wait(30);
@@ -963,7 +1307,7 @@
       S.disp.pos[pid] = step;
       layoutTokens();
       if (el) { el.classList.remove("hop"); void el.offsetWidth; el.classList.add("hop"); }
-      if (!fast) await wait(path.length > 8 ? 120 : 170);
+      if (!fast) { onHop(pid, step); await wait(path.length > 8 ? 150 : 210); }
     }
     if (el) setTimeout(() => el.classList.remove("hop"), 250);
   }
@@ -981,7 +1325,7 @@
       const dk = (BD().DECKS || {})[deck] || {};
       openModal(`<div class="pl-cardface pl-cardface-${esc(deck)}"><div class="pl-cardface-deck">${esc(dk.name || "")}</div>
         <div class="pl-cardface-title">${esc(card.title)}</div><p class="pl-cardface-text">${esc(card.text)}</p><div class="pl-cardface-ref">${esc(card.ref || "")}</div>
-        ${btn("modalOk", "확인", { cls: "pl-btn-gold" })}</div>`, { cls: "pl-modal-card", resolve });
+        ${btn("modalOk", "확인", { cls: "pl-btn-cta" })}</div>`, { cls: "pl-modal-card", resolve });
       setTimeout(() => { if (S.modal && S.modal.resolve === resolve) closeModal(); }, 3500);
     });
   }
@@ -995,7 +1339,8 @@
         const forCard = e.purpose === "card";
         if (!fast) {
           if (dd) dd.classList.add("is-hidden");
-          const p = fx("rollDice", 4500, e.d1, e.d2, { byMe: e.playerId === me, small: forCard, purpose: e.purpose || "move" });
+          const from = e.playerId === me && !forCard && S.root ? S.root.querySelector('.pl-btn-roll, [data-act="roll"]') : null;
+          const p = fx("rollDice", 4500, e.d1, e.d2, { byMe: e.playerId === me, fromEl: from, small: forCard, purpose: e.purpose || "move" });
           if (p) { usedFx = true; await p; } else await fallbackDice(e.d1, e.d2);
         }
         setDice(e.d1, e.d2, e.doubles, usedFx);
@@ -1008,16 +1353,17 @@
         if (!fast) {
           if (el) el.classList.add("no-trans", "is-moving");
           camFollow(e.playerId);
-          const p = fx("hopToken", 1500 + path.length * 450, e.playerId, path, { kind: e.kind || "walk", toWilderness: e.to === WILD() && e.kind === "jump" });
+          const kind = e.kind === "jump" && e.to === WILD() && P(e.playerId) && S.disp.pos[e.playerId] != null && SQ(S.disp.pos[e.playerId]).type === "whale" ? "whale" : e.kind || "walk";
+          const p = fx("hopToken", 1500 + path.length * 450, e.playerId, path, { kind, toWilderness: e.to === WILD() && e.kind === "jump" });
           if (p) await p;
           else { if (el) el.classList.remove("no-trans"); await fallbackHop(e.playerId, path, fast); }
-          if (el) el.classList.add("no-trans");
         }
         S.disp.pos[e.playerId] = e.to;
-        layoutTokens(true);
         if (el) el.classList.remove("no-trans", "is-moving");
+        layoutTokens(!!fast);
         setLanded(e.to, e.playerId);
-        if (!fast) camFollow(e.playerId, 420); else camStop();
+        S.cam.pt = null;
+        if (!fast) camFollow(e.playerId); else camStop();
         break;
       }
       case "card": {
@@ -1077,7 +1423,7 @@
         S.disp.turnId = e.playerId;
         updateStrip();
         layoutTokens();
-        if (!fast) camFollow(e.playerId, 700);
+        if (!fast) camFollow(e.playerId);
         if (!fast && e.playerId === me) vibrate([28, 50, 28]);
         if (!fast) {
           const tp = P(e.playerId);
@@ -1141,7 +1487,7 @@
     if (S.landed != null && S.sqEls[S.landed]) S.sqEls[S.landed].classList.remove("is-landed");
     S.landed = i;
     if (i == null || !S.sqEls[i]) return;
-    S.sqEls[i].style.setProperty("--lc", pid ? colorOf(pid) : "var(--gold)");
+    S.sqEls[i].style.setProperty("--lc", pid ? colorOf(pid) : "var(--c-cta)");
     S.sqEls[i].classList.add("is-landed");
   }
   function toastEv(e) {
@@ -1149,37 +1495,6 @@
     const t = eventText(e);
     if (t) toast(t);
   }
-  // ---- camera: in zoom mode the board view scrolls smoothly to keep a token in the middle ----
-  function camStop() { S.camPid = null; if (S.camRaf) cancelAnimationFrame(S.camRaf); S.camRaf = 0; }
-  function camFollow(pid, ms) {
-    if (!S.zoom || !S.viewEl || !S.tokenEls[pid] || document.hidden) return;
-    S.camPid = pid;
-    clearTimeout(S.camStopT);
-    if (ms) S.camStopT = setTimeout(() => { if (S.camPid === pid) camStop(); }, ms);
-    if (S.camRaf) return;
-    const loop = () => {
-      const v = S.viewEl, el = S.camPid && S.tokenEls[S.camPid];
-      if (!v || !el || !S.zoom) { S.camRaf = 0; return; }
-      const r = el.getBoundingClientRect(), vr = v.getBoundingClientRect();
-      const cx = r.left + r.width / 2 - vr.left + v.scrollLeft, cy = r.top + r.height / 2 - vr.top + v.scrollTop;
-      const tx = Math.max(0, Math.min(v.scrollWidth - v.clientWidth, cx - v.clientWidth / 2));
-      const ty = Math.max(0, Math.min(v.scrollHeight - v.clientHeight, cy - v.clientHeight / 2));
-      const dx = tx - v.scrollLeft, dy = ty - v.scrollTop;
-      if (Math.abs(dx) > 0.5) v.scrollLeft += dx * 0.14;
-      if (Math.abs(dy) > 0.5) v.scrollTop += dy * 0.14;
-      S.camRaf = requestAnimationFrame(loop);
-    };
-    S.camRaf = requestAnimationFrame(loop);
-  }
-  // jump the camera (no animation) to a player's token, e.g. when turning zoom on
-  function camJump(pid) {
-    const v = S.viewEl, el = pid && S.tokenEls[pid];
-    if (!S.zoom || !v || !el) return;
-    const cx = el.offsetLeft + el.offsetWidth / 2, cy = el.offsetTop + el.offsetHeight / 2;
-    v.scrollLeft = Math.max(0, cx - v.clientWidth / 2);
-    v.scrollTop = Math.max(0, cy - v.clientHeight / 2);
-  }
-
   // human sentences for events
   function eventText(e) {
     const n = (id) => (id ? (isMe(id) ? "내가" : `${nameOf(id)}님이`) : "");
@@ -1271,6 +1586,7 @@
     if (setHTML(S.panelEl, html)) tick();
   }
   function avatar(p, cls) { return p ? `<span class="pl-mini-av ${cls || ""}" style="--pc:${p.color}">${tokenImg(p.tokenKey)}</span>` : ""; }
+  const dots = '<span class="pl-dots" aria-hidden="true"><i></i><i></i><i></i></span>';
   function panelHTML(v) {
     const c = ctx();
     if (!c.playing || !v.turn) return "";
@@ -1278,68 +1594,73 @@
     const t = v.turn;
     const curP = P(t.playerId);
     if (!me) return "";
-    if (c.paused) return `<div class="pl-panel pl-panel-wait"><div class="pl-wait-line"><span class="pl-pause-ico">⏸</span><span>게임이 저장되어 잠시 쉬고 있어요</span></div></div>`;
-    const autoBar = me.auto && !me.bankrupt && !me.isBot ? `<div class="pl-auto-bar">${botImg("pl-bot-img sm")}<span>자동 진행 중이에요 · AI가 대신 굴려요</span>${btn("autoMe", "직접 하기", { arg: "0", cls: "pl-btn-xs pl-btn-gold" })}</div>` : "";
+    if (c.paused) return `<div class="pl-panel pl-panel-status"><div class="pl-status">${icon("save")}<span>게임이 저장되어 잠시 쉬고 있어요</span></div></div>`;
+    const autoBar = me.auto && !me.bankrupt && !me.isBot ? `<div class="pl-auto-bar">${botImg("pl-bot-img sm")}<span>자동 진행 중 · AI가 대신 굴려요</span>${btn("autoMe", "직접 하기", { arg: "0", cls: "pl-btn-cta pl-btn-xs" })}</div>` : "";
     return autoBar + panelMain(v, c, me, t, curP);
   }
+  // the roll button while my dice are in the air (the dice are thrown out of it)
+  const rollingBtn = () => `<div class="pl-panel pl-panel-roll"><div class="pl-roll-kicker">주사위를 던졌어요</div>
+    <button type="button" class="pl-btn pl-btn-roll is-rolling" data-act="noop" aria-disabled="true"><span class="pl-btn-in">${diceImg()}<span>굴리는 중…</span></span></button></div>`;
   function panelMain(v, c, me, t, curP) {
     if (v.auction) return auctionHTML(v, me);
     if (me.bankrupt) return waitHTML(v, curP, `관전 중이에요 · ${curP ? esc(curP.name) + "님이 " + esc((T().stageText || {})[t.stage] || "") : ""}`);
     if (c.fees.length && !c.inDebt) return feePanelHTML(c.fees);
-    if (v.debt) return c.inDebt ? debtHTML(v, me) : waitHTML(v, P(v.debt.playerId), `${esc(nameOf(v.debt.playerId))}님이 빚을 정리하는 중이에요 (${fmt(v.debt.amount)}${cur()})`);
+    if (v.debt) return c.inDebt ? debtHTML(v, me) : waitHTML(v, P(v.debt.playerId), `<b>${esc(nameOf(v.debt.playerId))}</b>님이 빚을 정리하는 중이에요 · ${fmt(v.debt.amount)}${cur()}`);
     if (!c.myTurn) return waitHTML(v, curP);
-    if (S.playing) return `<div class="pl-panel pl-panel-wait"><div class="pl-wait-line">${avatar(me, "is-pulse")}<span>말이 움직이는 중…</span></div></div>`;
+    if (S.playing) {
+      if (S.curEv && S.curEv.type === "roll" && isMe(S.curEv.playerId) && S.curEv.purpose !== "card") return rollingBtn();
+      return `<div class="pl-panel pl-panel-status"><div class="pl-status">${avatar(me, "is-pulse")}<span>말이 움직이는 중${dots}</span></div></div>`;
+    }
     switch (t.stage) {
       case "roll": return `<div class="pl-panel pl-panel-roll">
-          <div class="pl-panel-title">${t.doubles ? `더블! 한 번 더 굴려요 <span class="pl-tag gold">×${t.doubles}</span>` : "내 차례예요"}</div>
-          ${btn("roll", `<span class="pl-roll-dice">${dieHTML(5)}${dieHTML(3)}</span><span>${esc(terms().roll || "주사위 굴리기")}</span>`, { cls: "pl-btn-roll" })}
-          <div class="pl-panel-hint">굴리기 전에 건물을 짓거나 거래를 제안할 수도 있어요</div></div>`;
+          <div class="pl-roll-kicker">${t.doubles ? `<span class="pl-tag gold">더블 ×${t.doubles}</span> 한 번 더 굴려요` : "내 차례예요"}</div>
+          ${btn("roll", `${diceImg()}<span>${esc(terms().roll || "굴리기")}</span>`, { cls: "pl-btn-roll" })}</div>`;
       case "buy": return buyHTML(v, me);
       case "wilderness": {
         const tries = me.wildernessTries || 0;
         const fine = (BD().RULES || {}).wildernessFine || 50;
+        const max = (BD().RULES || {}).wildernessMaxTries || 3;
         return `<div class="pl-panel pl-panel-wild">
-          <div class="pl-wild-head">${tileImg(SQ(WILD()), WILD())}<div><div class="pl-panel-title">광야에 머무는 중</div><div class="pl-panel-hint">더블이 나오면 바로 나가요 · 도전 ${tries}/${(BD().RULES || {}).wildernessMaxTries || 3}</div></div></div>
-          ${btn("roll", `🎲 ${esc(terms().tryDoubles || "더블에 도전")}`, { cls: "pl-btn-gold pl-btn-lg" })}
+          <div class="pl-wild-head"><span class="pl-wild-art">${tileImg(SQ(WILD()), WILD())}</span><div><div class="pl-panel-title">${esc(terms().wilderness || "광야")}에 머무는 중</div><div class="pl-panel-hint">더블이 나오면 바로 나가요 · 도전 ${tries}/${max}</div></div></div>
+          ${btn("roll", `${diceImg()}<span>${esc(terms().tryDoubles || "더블에 도전")}</span>`, { cls: "pl-btn-cta pl-btn-lg" })}
           <div class="pl-row2">
-            ${btn("payFine", esc(terms().payFine || `벌금 ${fine} 내고 나가기`), { cls: "pl-btn-night", why: me.cash < fine ? "달란트가 부족해요" : null })}
-            ${btn("useCard", `🤲 ${esc(terms().useCard || "구원의 손길 쓰기")}${me.freeCards ? ` (${me.freeCards})` : ""}`, { cls: "pl-btn-night", why: me.freeCards > 0 ? null : "구원의 손길 카드가 없어요" })}
+            ${btn("payFine", `<span>${esc(terms().payFine || `벌금 ${fine} 내기`)}</span>`, { cls: "pl-btn-white", why: me.cash < fine ? "달란트가 부족해요" : null })}
+            ${btn("useCard", `<span>${esc(terms().useCard || "구원의 손길 쓰기")}${me.freeCards ? ` ×${me.freeCards}` : ""}</span>`, { cls: "pl-btn-white", why: me.freeCards > 0 ? null : "구원의 손길 카드가 없어요" })}
           </div></div>`;
       }
       case "done": return `<div class="pl-panel pl-panel-done">
           <div class="pl-panel-title">이번 차례에 할 일을 마쳤나요?</div>
-          ${btn("endTurn", `${esc(terms().endTurn || "차례 넘기기")} →`, { cls: "pl-btn-gold pl-btn-lg" })}
-          <div class="pl-panel-hint">넘기기 전에 💼 내 자산에서 기도처를 세우거나 🤝 거래할 수 있어요</div></div>`;
+          ${btn("endTurn", `<span>${esc(terms().endTurn || "차례 끝내기")}</span>${icon("arrow")}`, { cls: "pl-btn-cta pl-btn-lg" })}
+          <div class="pl-panel-hint">끝내기 전에 ‘내 자산’에서 기도처를 세우거나 ‘거래’를 제안할 수 있어요</div></div>`;
       default: return waitHTML(v, curP);
     }
   }
+  // someone else is playing: a calm status line ("요한님 차례예요 …")
   function waitHTML(v, p, text) {
     const t = v.turn || {};
     const st = (T().stageText || {})[t.stage] || "";
     const bot = isAuto(p);
     const offline = p && p.online === false && p.id !== S.meId && !bot;
-    const line = text || (p ? (bot ? `<b>${esc(p.name)}</b>${p.isBot ? "" : "님 대신"} AI가 생각하는 중이에요<span class="pl-dots"><i></i><i></i><i></i></span>` : `<b>${esc(p.name)}</b>님이 ${esc(st)}`) : "");
+    const line = text || (p ? (bot ? `<b>${esc(p.name)}</b>${p.isBot ? " 차례 · 생각하는 중" : "님 대신 AI가 생각하는 중"}${dots}` : `<b>${esc(p.name)}</b>님 차례예요${st ? `<small>${esc(st)}</small>` : ""}${dots}`) : "");
     const amHost = v.hostId === S.meId;
     const endless = isEndless(v);
     const canSkip = !endless || amHost;
     let off = "";
     if (offline) {
-      const autoBtn = (amHost || endless) && typeof (S.api || {}).setAuto === "function" ? btn("autoFor", "🤖 AI에게 맡기기", { arg: p.id + ":1", cls: "pl-btn-xs pl-btn-gold" }) : "";
-      const skipBtn = canSkip ? btn("skipTurn", esc(terms().skipTurn || "차례 건너뛰기"), { cls: "pl-btn-xs pl-btn-ghost" }) : "";
-      off = `<div class="pl-offline">📡 ${esc(p.name)}님의 연결이 끊겼어요. ${endless ? (amHost ? "AI에게 맡기거나 1분 뒤 차례를 건너뛸 수 있어요." : "5분 넘게 돌아오지 않으면 AI에게 맡길 수 있어요.") : "1분 넘게 돌아오지 않으면 차례를 건너뛸 수 있어요."}<div class="pl-offline-btns">${autoBtn}${skipBtn}</div></div>`;
+      const autoBtn = (amHost || endless) && typeof (S.api || {}).setAuto === "function" ? btn("autoFor", `${icon("robot")}<span>AI에게 맡기기</span>`, { arg: p.id + ":1", cls: "pl-btn-xs pl-btn-blue" }) : "";
+      const skipBtn = canSkip ? btn("skipTurn", esc(terms().skipTurn || "차례 건너뛰기"), { cls: "pl-btn-xs pl-btn-white" }) : "";
+      off = `<div class="pl-offline">${icon("wifiOff")}<span>${esc(p.name)}님의 연결이 끊겼어요. ${endless ? (amHost ? "AI에게 맡기거나 1분 뒤 차례를 건너뛸 수 있어요." : "5분 넘게 돌아오지 않으면 AI에게 맡길 수 있어요.") : "1분 넘게 돌아오지 않으면 차례를 건너뛸 수 있어요."}</span><div class="pl-offline-btns">${autoBtn}${skipBtn}</div></div>`;
     }
-    return `<div class="pl-panel pl-panel-wait${bot ? " is-bot" : ""}">
-      <div class="pl-wait-line">${avatar(p, offline ? "" : "is-pulse")}<span>${line}</span></div>
-      ${off}
-      <div class="pl-panel-hint">기다리는 동안 땅을 살펴보거나 🤝 거래를 제안해 보세요</div></div>`;
+    return `<div class="pl-panel pl-panel-status${bot ? " is-bot" : ""}">
+      <div class="pl-status">${avatar(p, offline ? "" : "is-pulse")}<span>${line}</span></div>${off}</div>`;
   }
   // receiving a mortgaged square (trade or bankruptcy): lift it now, or pay the 10% fee and keep it mortgaged
   function feePanelHTML(fees) {
     const f = fees[0];
     return `<div class="pl-panel pl-panel-fee">
-      <div class="pl-panel-title">🏷️ 저당 잡힌 땅을 받았어요</div>
+      <div class="pl-panel-title">저당 잡힌 땅을 받았어요</div>
       <div class="pl-panel-hint">${esc(sqName(f.square))}${fees.length > 1 ? ` 외 ${fees.length - 1}곳` : ""} · 바로 풀지, 수수료만 낼지 정해야 다음으로 넘어가요</div>
-      ${btn("feeOpen", "정하기", { arg: f.square, cls: "pl-btn-gold pl-btn-lg" })}</div>`;
+      ${btn("feeOpen", "정하기", { arg: f.square, cls: "pl-btn-cta pl-btn-lg" })}</div>`;
   }
   function mortOf(i) { const q = SQ(i) || {}; return q.mortgage != null ? q.mortgage : Math.floor((q.price || 0) / 2); }
   function unmortCost(i) { return Math.ceil(mortOf(i) * ((BD().RULES || {}).unmortgageRate || 1.1)); }
@@ -1348,14 +1669,14 @@
     const lift = f.liftCost != null ? f.liftCost : unmortCost(f.square);
     const fee = f.fee != null ? f.fee : Math.ceil(mortOf(f.square) * 0.1);
     const whyLift = me.cash < lift ? `달란트가 ${fmt(lift - me.cash)} 부족해요` : null;
-    return `<div class="pl-modal-title">🏷️ 저당 잡힌 땅이 왔어요</div>
+    return `<div class="pl-modal-title">저당 잡힌 땅이 왔어요</div>
       <div class="pl-fee-sq" style="--c:${sqColor(f.square)}"><i></i><b>${esc(sqName(f.square))}</b><span class="pl-tag red">저당 중</span></div>
-      <div class="pl-modal-text">저당 잡힌 땅을 받으면 바로 저당을 풀거나, 10% 수수료만 내고 그대로 둘 수 있어요.${left > 1 ? `<br><small>정할 땅이 ${left}곳 남았어요</small>` : ""}</div>
+      <div class="pl-modal-text">바로 저당을 풀거나, 10% 수수료만 내고 그대로 둘 수 있어요.${left > 1 ? `<br><small>정할 땅이 ${left}곳 남았어요</small>` : ""}</div>
       <div class="pl-fee-opts">
-        ${btn("feeLift", `<b>지금 저당 풀기</b><small>${fmt(lift)}${cur()} 내고 바로 통행료를 받아요</small>`, { arg: f.square, cls: "pl-btn-gold pl-fee-b", why: whyLift })}
-        ${btn("feeKeep", `<b>수수료만 내기</b><small>${fmt(fee)}${cur()} · 나중에 풀 땐 ${fmt(lift)}${cur()}</small>`, { arg: f.square, cls: "pl-btn-night pl-fee-b" })}
+        ${btn("feeLift", `<b>지금 저당 풀기</b><small>${fmt(lift)}${cur()} 내고 바로 통행료를 받아요</small>`, { arg: f.square, cls: "pl-btn-go pl-fee-b", why: whyLift })}
+        ${btn("feeKeep", `<b>수수료만 내기</b><small>${fmt(fee)}${cur()} · 나중에 풀 땐 ${fmt(lift)}${cur()}</small>`, { arg: f.square, cls: "pl-btn-white pl-fee-b" })}
       </div>
-      <p class="pl-fee-cash">내 달란트 ${fmt(me.cash)}${cur()}</p>`;
+      <p class="pl-fee-cash">내 달란트 ${money(me.cash)}</p>`;
   }
   function checkFees() {
     const c = ctx();
@@ -1387,10 +1708,10 @@
     return `<div class="pl-panel pl-panel-buy">
       ${deedHTML(i, { compact: true })}
       <div class="pl-buy-btns">
-        ${btn("buy", `${esc(terms().buy || "사기")} <b>${fmt(price)}${cur()}</b>`, { cls: "pl-btn-gold pl-btn-lg", why: short ? `달란트가 ${fmt(price - me.cash)} 부족해요. 저당이나 거래로 마련할 수 있어요` : null })}
-        ${btn("decline", `${esc(terms().decline || "안 사기")}${auc ? "<small>경매로 넘어가요</small>" : ""}`, { cls: "pl-btn-ghost pl-btn-lg" })}
+        ${btn("decline", `<span>${esc(terms().decline || "사지 않기")}</span>${auc ? "<small>경매로 넘어가요</small>" : ""}`, { cls: "pl-btn-white pl-btn-lg" })}
+        ${btn("buy", `<span>${esc(terms().buy || "사기")}</span>${money(price)}`, { cls: "pl-btn-go pl-btn-lg", why: short ? `달란트가 ${fmt(price - me.cash)} 부족해요. 저당이나 거래로 마련할 수 있어요` : null })}
       </div>
-      <div class="pl-panel-hint">내 달란트 ${fmt(me.cash)}${cur()} → 산 뒤 ${fmt(me.cash - price)}${cur()}</div></div>`;
+      <div class="pl-panel-hint">내 달란트 ${fmt(me.cash)} → 산 뒤 <b>${fmt(me.cash - price)}</b></div></div>`;
   }
   function auctionHTML(v, me) {
     const a = v.auction;
@@ -1401,20 +1722,20 @@
     const minBid = Math.max(10, hb + 1);
     const queue = Number(v.auctionQueue || 0);
     const quick = [10, 50, 100].map((d) => {
-      const amt = hb + d;
-      return btn("bid", `+${d}<small>${fmt(amt)}</small>`, { arg: amt, cls: "pl-btn-night pl-btn-bid", why: amt > me.cash ? "달란트가 부족해요" : top ? "이미 최고 입찰자예요" : null });
+      const amt = Math.max(10, hb + d);
+      return btn("bid", `<b>+${d}</b><small>${fmt(amt)}</small>`, { arg: amt, cls: "pl-btn-blue pl-btn-bid", why: amt > me.cash ? "달란트가 부족해요" : top ? "이미 최고 입찰자예요" : null });
     }).join("");
     const bidder = a.highBidderId ? P(a.highBidderId) : null;
     return `<div class="pl-panel pl-panel-auction">
-      <div class="pl-auc-top"><span class="pl-auc-sw" style="--c:${sqColor(a.square)}"></span><div><div class="pl-auc-label">경매 중</div><div class="pl-auc-name" data-act="sq" data-arg="${a.square}">${esc(sqName(a.square))} <small>정가 ${fmt(SQ(a.square).price)}${cur()}</small></div></div></div>
-      <div class="pl-auc-bid"><div class="pl-auc-amt">${fmt(hb)}<small>${cur()}</small></div><div class="pl-auc-who">${bidder ? `${avatar(bidder)} ${esc(bidder.name)}${bidder.id === S.meId ? " (나)" : ""}` : "아직 입찰이 없어요"}</div></div>
+      <div class="pl-auc-top"><span class="pl-auc-sw" style="--c:${sqColor(a.square)}"></span><div class="pl-auc-t"><div class="pl-auc-label">${imgTag(ASSET + "icons/gavel.svg", "", "pl-auc-ico", "")}경매 중</div><button type="button" class="pl-auc-name" data-act="sq" data-arg="${a.square}">${esc(sqName(a.square))} <small>정가 ${fmt(SQ(a.square).price)}${cur()}</small></button></div>
+        <div class="pl-auc-bid"><div class="pl-auc-amt">${money(hb)}</div><div class="pl-auc-who">${bidder ? `${avatar(bidder)}<span>${esc(bidder.name)}${bidder.id === S.meId ? " (나)" : ""}</span>` : "아직 입찰이 없어요"}</div></div></div>
       ${a.endsAt ? `<div class="pl-countdown" data-ends="${a.endsAt}"><i></i><span></span></div>` : ""}
-      ${queue > 0 ? `<div class="pl-auc-queue"><span>${Array.from({ length: Math.min(queue, 6) }, () => "<i></i>").join("")}</span>이 경매 다음에 ${queue}곳이 더 경매를 기다려요</div>` : ""}
-      ${!live ? `<div class="pl-panel-hint">관전 중이에요</div>` : passed ? `<div class="pl-auc-note">이번 경매는 포기했어요. 결과를 기다리는 중…</div>` : `
+      ${queue > 0 ? `<div class="pl-auc-queue"><span>${Array.from({ length: Math.min(queue, 6) }, () => "<i></i>").join("")}</span>이 경매 다음에 ${queue}곳이 더 기다려요</div>` : ""}
+      ${!live ? `<div class="pl-panel-hint">관전 중이에요</div>` : passed ? `<div class="pl-auc-note">이번 경매는 포기했어요. 결과를 기다리는 중${dots}</div>` : `
         <div class="pl-auc-quick">${quick}</div>
         <div class="pl-auc-custom"><input class="pl-input" type="number" inputmode="numeric" min="${minBid}" step="1" data-keep="bid" placeholder="직접 입력 (${fmt(minBid)} 이상)" aria-label="입찰 금액">
-          ${btn("bidCustom", esc(terms().bid || "입찰"), { cls: "pl-btn-gold", why: top ? "이미 최고 입찰자예요" : null })}${btn("passBid", esc(terms().passBid || "포기"), { cls: "pl-btn-ghost" })}</div>
-        ${top ? `<div class="pl-auc-note gold">👑 지금 최고 입찰자예요!</div>` : ""}`}
+          ${btn("bidCustom", esc(terms().bid || "입찰"), { cls: "pl-btn-cta", why: top ? "이미 최고 입찰자예요" : null })}${btn("passBid", esc(terms().passBid || "포기"), { cls: "pl-btn-white" })}</div>
+        ${top ? `<div class="pl-auc-note is-top">${icon("crown")}지금 최고 입찰자예요!</div>` : ""}`}
       </div>`;
   }
   function debtHTML(v, me) {
@@ -1425,14 +1746,15 @@
     const canRaise = raisable(S.meId);
     const forgiveOk = endless && canRaise < d.amount;
     const forgive = endless ? `<div class="pl-grace-box${forgiveOk ? " is-open" : ""}">
-        ${btn("forgive", `🕊️ 은혜의 탕감 받기`, { cls: forgiveOk ? "pl-btn-grace pl-btn-lg" : "pl-btn-ghost pl-btn-lg", why: forgiveOk ? null : short ? `건물을 팔고 저당을 잡으면 ${fmt(canRaise)}${cur()}까지 마련할 수 있어요. 먼저 마련해 보세요` : "갚을 수 있어요. 빚 갚기를 눌러 주세요" })}
+        ${btn("forgive", `<span>은혜의 탕감 받기</span>`, { cls: forgiveOk ? "pl-btn-grace pl-btn-lg" : "pl-btn-white pl-btn-lg", why: forgiveOk ? null : short ? `건물을 팔고 저당을 잡으면 ${fmt(canRaise)}${cur()}까지 마련할 수 있어요. 먼저 마련해 보세요` : "갚을 수 있어요. 빚 갚기를 눌러 주세요" })}
         <small>${forgiveOk ? `가진 것을 모두 드리면 모자란 ${fmt(d.amount - canRaise)}${cur()}를 은행이 대신 갚아 줘요. 땅은 저당 잡힌 채로 남고 게임은 계속돼요.` : "무제한 모드에서는 아무도 파산하지 않아요. 정말 갚을 길이 없을 때 은혜의 탕감을 받을 수 있어요."}</small></div>` : "";
     return `<div class="pl-panel pl-panel-debt">
-      <div class="pl-debt-head"><div class="pl-panel-title">💸 갚아야 할 달란트</div><div class="pl-debt-amt">${fmt(d.amount)}<small>${cur()}</small></div>
-        <div class="pl-panel-hint">${d.toId ? `${esc(nameOf(d.toId))}님에게` : "은행에"} · 지금 ${fmt(me.cash)}${cur()}${short ? ` · <b class="red">${fmt(short)}${cur()} 부족</b>` : " · 갚을 수 있어요!"}</div></div>
-      <div class="pl-row2">${btn("assets", "💼 건물 팔기·저당", { cls: "pl-btn-night" })}${btn("trade", "🤝 거래로 마련", { cls: "pl-btn-night" })}</div>
-      ${btn("payDebt", esc(terms().payDebt || "빚 갚기"), { cls: "pl-btn-gold pl-btn-lg", why: short ? "아직 달란트가 모자라요" : null })}
-      ${endless ? forgive : btn("bankrupt", esc(terms().bankrupt || "파산 선언"), { cls: "pl-btn-link danger" })}
+      <div class="pl-debt-head"><div><div class="pl-panel-title">갚아야 할 달란트</div>
+        <div class="pl-panel-hint">${d.toId ? `${esc(nameOf(d.toId))}님에게` : "은행에"} · 지금 ${fmt(me.cash)}${short ? ` · <b class="red">${fmt(short)} 부족</b>` : " · 갚을 수 있어요!"}</div></div>
+        <div class="pl-debt-amt">${money(d.amount)}</div></div>
+      <div class="pl-row2">${btn("assets", `${icon("bag")}<span>건물 팔기·저당</span>`, { cls: "pl-btn-white" })}${btn("trade", `${icon("swap")}<span>거래로 마련</span>`, { cls: "pl-btn-white" })}</div>
+      ${btn("payDebt", esc(terms().payDebt || "빚 갚기"), { cls: "pl-btn-cta pl-btn-lg", why: short ? "아직 달란트가 모자라요" : null })}
+      ${endless ? forgive : btn("bankrupt", esc(terms().bankrupt || "파산 선언"), { cls: "pl-btn-ghost danger" })}
     </div>`;
   }
   // countdown ticker
@@ -1518,6 +1840,7 @@
   // =====================================================================
   // SHEETS
   // =====================================================================
+  // deed card (our own layout): colour header with group + name, then rents by 기도처 1–4 / 성전
   function deedHTML(i, o) {
     o = o || {};
     const q = SQ(i);
@@ -1525,45 +1848,49 @@
     const v = S.view;
     const st = v && v.squares ? v.squares[i] : null;
     const lv = st ? st.level || 0 : 0;
-    let table = "";
+    const H = terms().house || "기도처", HT = terms().hotel || "성전";
+    let table = "", foot = "";
     if (q.type === "property") {
       const gs = groupSquares(q.group);
       const whole = st && gs.every((k) => v.squares[k] && v.squares[k].ownerId === st.ownerId);
-      const H = terms().house || "기도처";
       const rows = [["땅만", q.rent[0], st && lv === 0 && !whole], ["같은 색 모두", q.rent[0] * 2, st && lv === 0 && whole],
-        [`${H} 1채`, q.rent[1], lv === 1], [`${H} 2채`, q.rent[2], lv === 2], [`${H} 3채`, q.rent[3], lv === 3], [`${H} 4채`, q.rent[4], lv === 4], [terms().hotel || "성전", q.rent[5], lv === 5]];
+        [`${H} 1채`, q.rent[1], lv === 1], [`${H} 2채`, q.rent[2], lv === 2], [`${H} 3채`, q.rent[3], lv === 3], [`${H} 4채`, q.rent[4], lv === 4], [HT, q.rent[5], lv === 5]];
       if (o.compact) {
-        const short = ["땅만", "모두", "1채", "2채", "3채", "4채", terms().hotel || "성전"];
-        table = `<div class="pl-rent-grid">${rows.map((r, k) => `<div class="${r[2] ? "is-now" : ""}"><small>${short[k]}</small><b>${fmt(r[1])}</b></div>`).join("")}<div class="is-note"><small>건물</small><b>${fmt(g ? g.build : 0)}</b></div></div>`;
+        const short = ["땅만", "모두", "1채", "2채", "3채", "4채", HT];
+        table = `<div class="pl-rent-grid" role="table" aria-label="통행료">${rows.map((r, k) => `<div class="${r[2] ? "is-now" : ""}${k === 6 ? " is-top" : ""}" role="row"><small role="cell">${short[k]}</small><b role="cell">${fmt(r[1])}</b></div>`).join("")}</div>`;
+        foot = `<div class="pl-deed-foot"><span>${H} 1채 짓기 <b>${fmt(g ? g.build : 0)}</b></span><span>저당 <b>${fmt(q.mortgage)}</b></span></div>`;
       } else {
-        table = `<table class="pl-rent">${rows.map((r) => `<tr class="${r[2] ? "is-now" : ""}"><td>${r[0]}</td><td>${fmt(r[1])}${cur()}</td></tr>`).join("")}</table>
-        <div class="pl-deed-foot"><span>건물 1채 ${fmt(g ? g.build : 0)}${cur()}</span><span>저당 ${fmt(q.mortgage)}${cur()}</span></div>`;
+        table = `<table class="pl-rent"><caption>통행료</caption>${rows.map((r) => `<tr class="${r[2] ? "is-now" : ""}"><th scope="row">${r[0]}</th><td>${fmt(r[1])}<small>${cur()}</small></td></tr>`).join("")}</table>`;
+        foot = `<div class="pl-deed-foot"><span>${H}·${HT} 1채 짓기 <b>${fmt(g ? g.build : 0)}${cur()}</b></span><span>저당 <b>${fmt(q.mortgage)}${cur()}</b></span></div>`;
       }
     } else if (q.type === "road") {
       const rr = BD().ROAD_RENT || [];
-      table = `<table class="pl-rent">${[1, 2, 3, 4].map((n) => `<tr><td>길 ${n}개 가진 주인</td><td>${fmt(rr[n])}${cur()}</td></tr>`).join("")}</table><div class="pl-deed-foot"><span>저당 ${fmt(q.mortgage)}${cur()}</span></div>`;
+      table = `<table class="pl-rent"><caption>통행료</caption>${[1, 2, 3, 4].map((n) => `<tr><th scope="row">길 ${n}개 가진 주인</th><td>${fmt(rr[n])}<small>${cur()}</small></td></tr>`).join("")}</table>`;
+      foot = `<div class="pl-deed-foot"><span>저당 <b>${fmt(q.mortgage)}${cur()}</b></span></div>`;
     } else if (q.type === "utility") {
       const um = BD().UTILITY_MULT || [];
-      table = `<table class="pl-rent"><tr><td>1곳 가진 주인</td><td>주사위 합 × ${um[1]}</td></tr><tr><td>2곳 가진 주인</td><td>주사위 합 × ${um[2]}</td></tr></table><div class="pl-deed-foot"><span>저당 ${fmt(q.mortgage)}${cur()}</span></div>`;
+      table = `<table class="pl-rent"><caption>통행료</caption><tr><th scope="row">1곳 가진 주인</th><td>주사위 합 × ${um[1]}</td></tr><tr><th scope="row">2곳 가진 주인</th><td>주사위 합 × ${um[2]}</td></tr></table>`;
+      foot = `<div class="pl-deed-foot"><span>저당 <b>${fmt(q.mortgage)}${cur()}</b></span></div>`;
     }
     const ref = q.desc ? q.desc.match(/\(([^)]+)\)\s*$/) : null;
     const desc = q.desc ? q.desc.replace(/\s*\([^)]+\)\s*$/, "") : "";
-    return `<div class="pl-deed${o.compact ? " is-compact" : ""}" style="--c:${sqColor(i)}">
+    const col = sqColor(i);
+    return `<div class="pl-deed${o.compact ? " is-compact" : ""}" style="--c:${col};--ci:${inkOn(col)}">
       <div class="pl-deed-head">${q.type !== "property" ? `<span class="pl-deed-ico">${tileImg(q, i)}</span>` : ""}
-        <div class="pl-deed-group">${esc(g ? g.name : typeLabel(q))}</div><div class="pl-deed-name">${esc(q.name)}</div>
-        ${q.price ? `<div class="pl-deed-price">${fmt(q.price)}<small>${cur()}</small></div>` : ""}</div>
-      <div class="pl-deed-body">${desc ? `<p class="pl-deed-desc">${esc(desc)}${ref ? ` <span class="pl-ref">${esc(ref[1])}</span>` : ""}</p>` : ""}${table}</div></div>`;
+        <div class="pl-deed-ht"><div class="pl-deed-group">${esc(g ? g.name : typeLabel(q))}</div><div class="pl-deed-name">${esc(q.name)}</div></div>
+        ${q.price ? `<div class="pl-deed-price">${money(q.price)}</div>` : ""}</div>
+      <div class="pl-deed-body">${desc && !o.compact ? `<p class="pl-deed-desc">${esc(desc)}${ref ? ` <span class="pl-ref">${esc(ref[1])}</span>` : ""}</p>` : ""}${table}${foot}</div></div>`;
   }
   function actButtons(i, compact) {
     const a = squareActs(i);
     if (!a) return "";
     const b = [];
     if (a.hasBuild) {
-      b.push(btn("build", compact ? `＋ <small>${fmt(a.build.cost)}</small>` : `⛪ ${esc(a.build.label)} <small>−${fmt(a.build.cost)}</small>`, { arg: i, cls: "pl-btn-gold" + (compact ? " pl-btn-xs" : ""), why: a.build.why, title: a.build.label }));
-      b.push(btn("sell", compact ? `− <small>${fmt(a.sell.gain)}</small>` : `${esc(terms().sell || "건물 팔기")} <small>+${fmt(a.sell.gain)}</small>`, { arg: i, cls: "pl-btn-night" + (compact ? " pl-btn-xs" : ""), why: a.sell.why, title: "건물 팔기" }));
+      b.push(btn("build", compact ? `${icon("plus")}<small>${fmt(a.build.cost)}</small>` : `<span>${esc(a.build.label)}</span><small>−${fmt(a.build.cost)}</small>`, { arg: i, cls: "pl-btn-cta" + (compact ? " pl-btn-xs" : ""), why: a.build.why, title: compact ? `${a.build.label} ${fmt(a.build.cost)}${cur()}` : null }));
+      b.push(btn("sell", compact ? `${icon("minus")}<small>${fmt(a.sell.gain)}</small>` : `<span>${esc(terms().sell || "건물 팔기")}</span><small>+${fmt(a.sell.gain)}</small>`, { arg: i, cls: "pl-btn-white" + (compact ? " pl-btn-xs" : ""), why: a.sell.why, title: compact ? `건물 팔기 +${fmt(a.sell.gain)}${cur()}` : null }));
     }
-    if (a.mortgage) b.push(btn("mortgage", compact ? `저당 <small>+${fmt(a.mortgage.gain)}</small>` : `${esc(terms().mortgage || "저당 잡히기")} <small>+${fmt(a.mortgage.gain)}</small>`, { arg: i, cls: "pl-btn-ghost" + (compact ? " pl-btn-xs" : ""), why: a.mortgage.why }));
-    if (a.unmortgage) b.push(btn("unmortgage", compact ? `풀기 <small>−${fmt(a.unmortgage.cost)}</small>` : `${esc(terms().unmortgage || "저당 풀기")} <small>−${fmt(a.unmortgage.cost)}</small>`, { arg: i, cls: "pl-btn-ghost" + (compact ? " pl-btn-xs" : ""), why: a.unmortgage.why }));
+    if (a.mortgage) b.push(btn("mortgage", compact ? `저당<small>+${fmt(a.mortgage.gain)}</small>` : `<span>${esc(terms().mortgage || "저당 잡히기")}</span><small>+${fmt(a.mortgage.gain)}</small>`, { arg: i, cls: "pl-btn-white" + (compact ? " pl-btn-xs" : ""), why: a.mortgage.why, title: compact ? `저당 잡히기 +${fmt(a.mortgage.gain)}${cur()}` : null }));
+    if (a.unmortgage) b.push(btn("unmortgage", compact ? `풀기<small>−${fmt(a.unmortgage.cost)}</small>` : `<span>${esc(terms().unmortgage || "저당 풀기")}</span><small>−${fmt(a.unmortgage.cost)}</small>`, { arg: i, cls: "pl-btn-white" + (compact ? " pl-btn-xs" : ""), why: a.unmortgage.why, title: compact ? `저당 풀기 −${fmt(a.unmortgage.cost)}${cur()}` : null }));
     if (compact) return `<div class="pl-acts-c">${b.join("")}</div>`;
     const firstWhy = [a.build && a.build.why, a.mortgage && a.mortgage.why, a.unmortgage && a.unmortgage.why].find((x) => x);
     return `<div class="pl-acts">${b.join("")}</div>${firstWhy && manageWhy(ctx()) ? `<p class="pl-why">${esc(manageWhy(ctx()))}</p>` : ""}`;
@@ -1589,11 +1916,11 @@
         html += `<div class="pl-owner-line">${avatar(o)} <span>주인 <b>${esc(nameOf(st.ownerId))}</b>${isMe(st.ownerId) ? " (나)" : ""}</span>
           ${st.mortgaged ? '<span class="pl-tag red">저당 중</span>' : ""}${st.level ? `<span class="pl-tag gold">${st.level >= 5 ? "성전" : `기도처 ${st.level}채`}</span>` : ""}</div>`;
         if (isMe(st.ownerId)) html += actButtons(i, false);
-        else if (v && v.phase === "playing" && P(S.meId) && !P(S.meId).bankrupt && o && !o.bankrupt) html += `<div class="pl-acts">${btn("tradeFor", "🤝 이 땅으로 거래 제안", { arg: i, cls: "pl-btn-night" })}</div>`;
+        else if (v && v.phase === "playing" && P(S.meId) && !P(S.meId).bankrupt && o && !o.bankrupt) html += `<div class="pl-acts">${btn("tradeFor", `${icon("swap")}<span>이 땅으로 거래 제안</span>`, { arg: i, cls: "pl-btn-blue" })}</div>`;
       } else if (buyable(i)) html += `<div class="pl-owner-line is-free"><span>아직 주인이 없는 땅이에요</span></div>`;
       const here = v ? (v.players || []).filter((p) => !p.bankrupt && (S.disp.pos[p.id] != null ? S.disp.pos[p.id] : p.pos) === i) : [];
       if (here.length) html += `<div class="pl-here">이 칸에 있는 사람: ${here.map((p) => `${avatar(p)} ${esc(p.name)}`).join(" ")}</div>`;
-      if (typeof tip === "string") html += `<p class="pl-tip">💡 ${esc(tip)}</p>`;
+      if (typeof tip === "string") html += `<p class="pl-tip">${esc(tip)}</p>`;
       return html;
     },
     assets() {
@@ -1603,9 +1930,9 @@
       if (!me) return null;
       const mine = ownedBy(S.meId);
       const c = ctx();
-      let html = `<h2 class="pl-sheet-title">💼 내 자산</h2>
+      let html = `<h2 class="pl-sheet-title">내 자산</h2>
         <div class="pl-asset-sum"><div><small>가진 달란트</small><b>${fmt(me.cash)}${cur()}</b></div><div><small>${esc(terms().netWorth || "총자산")}</small><b>${fmt(netWorth(S.meId))}${cur()}</b></div><div><small>구원의 손길</small><b>${me.freeCards || 0}장</b></div></div>`;
-      if (c.inDebt) html += `<div class="pl-debt-strip"><span>갚을 돈 <b>${fmt(v.debt.amount)}${cur()}</b> · 지금 ${fmt(me.cash)}${cur()}</span>${btn("payDebt", "빚 갚기", { cls: "pl-btn-gold pl-btn-xs", why: me.cash < v.debt.amount ? "아직 달란트가 모자라요" : null })}</div>`;
+      if (c.inDebt) html += `<div class="pl-debt-strip"><span>갚을 돈 <b>${fmt(v.debt.amount)}${cur()}</b> · 지금 ${fmt(me.cash)}${cur()}</span>${btn("payDebt", "빚 갚기", { cls: "pl-btn-cta pl-btn-xs", why: me.cash < v.debt.amount ? "아직 달란트가 모자라요" : null })}</div>`;
       const why = manageWhy(c);
       if (why && !c.inDebt) html += `<p class="pl-why">${esc(why)} · 살펴보기만 할 수 있어요</p>`;
       if (!mine.length) return html + `<div class="pl-empty">아직 가진 땅이 없어요.<br>주사위를 굴려 마음에 드는 땅을 사 보세요!</div>`;
@@ -1617,11 +1944,11 @@
         if (!list) return;
         const g = GRP(k);
         const total = g ? groupSquares(k).length : BD().SQUARES.filter((q) => q.type === k).length;
-        html += `<div class="pl-ag" style="--c:${g ? g.color : k === "road" ? "#8a7558" : "#3f8fb0"}"><div class="pl-ag-head"><i></i><b>${esc(g ? g.name : k === "road" ? "길" : "우물과 못")}</b><span>${list.length}/${total}${list.length === total ? " ✓" : ""}</span></div>`;
+        html += `<div class="pl-ag" style="--c:${g ? g.color : k === "road" ? "#8a96ad" : "#16c2b4"}"><div class="pl-ag-head"><i></i><b>${esc(g ? g.name : k === "road" ? "길" : "우물과 못")}</b><span>${list.length}/${total}${list.length === total ? " ✓" : ""}</span></div>`;
         list.forEach((i) => {
           const st = v.squares[i];
           html += `<div class="pl-ar${st.mortgaged ? " is-mort" : ""}"><button type="button" class="pl-ar-name" data-act="sq" data-arg="${i}">${esc(sqName(i))}
-            <span class="pl-ar-lv">${st.mortgaged ? "저당" : st.level >= 5 ? "⛪ 성전" : st.level ? "🏠".repeat(st.level) : ""}</span></button>${actButtons(i, true)}</div>`;
+            <span class="pl-ar-lv">${st.mortgaged ? "저당" : st.level >= 5 ? esc(terms().hotel || "성전") : st.level ? `${esc(terms().house || "기도처")} ${st.level}` : ""}</span></button>${actButtons(i, true)}</div>`;
         });
         html += `</div>`;
       });
@@ -1637,14 +1964,14 @@
       const endless = isEndless(v);
       const status = p.isBot ? "AI 순례자" : p.online === false ? "연결 끊김" : "접속 중";
       const canAuto = v.phase === "playing" && !p.bankrupt && !p.isBot && typeof (S.api || {}).setAuto === "function" && (isMe(pid) || amHost || (endless && p.online === false));
-      return `<div class="pl-pl-head" style="--pc:${p.color}">${avatar(p, "is-big")}<div><h2 class="pl-sheet-title">${esc(p.name)}${isMe(pid) ? " (나)" : ""}${pid === v.hostId ? " 👑" : ""}${p.isBot ? ` <span class="pl-bot-chip">${botImg("pl-bot-img sm")} AI</span>` : ""}</h2>
+      return `<div class="pl-pl-head" style="--pc:${p.color}">${avatar(p, "is-big")}<div><h2 class="pl-sheet-title">${esc(p.name)}${isMe(pid) ? " (나)" : ""}${pid === v.hostId ? ` <span class="pl-tag gold">${icon("crown")}방장</span>` : ""}${p.isBot ? ` <span class="pl-bot-chip">${botImg("pl-bot-img sm")} AI</span>` : ""}</h2>
           <div class="pl-muted">${esc(((BD().TOKENS || {})[p.tokenKey] || {}).name || "")} · ${status}${p.auto && !p.isBot ? " · 자동 진행" : ""}${p.bankrupt ? (endless ? " · 나감" : " · 파산") : ""}${p.inWilderness ? " · 광야" : ""}</div></div></div>
         <div class="pl-asset-sum"><div><small>달란트</small><b>${fmt(p.cash)}${cur()}</b></div><div><small>총자산</small><b>${fmt(netWorth(pid))}${cur()}</b></div><div><small>구원의 손길</small><b>${p.freeCards || 0}장</b></div></div>
         ${p.forgiven > 0 ? `<div class="pl-forgiven">🕊️ 은혜의 탕감으로 은행이 대신 갚아 준 달란트 <b>${fmt(p.forgiven)}${cur()}</b></div>` : ""}
-        <div class="pl-chips">${list.length ? list.map((i) => `<button type="button" class="pl-sqchip${v.squares[i].mortgaged ? " is-mort" : ""}" style="--c:${sqColor(i)}" data-act="sq" data-arg="${i}">${esc(sqName(i))}${v.squares[i].level ? ` <small>${v.squares[i].level >= 5 ? "⛪" : "🏠" + v.squares[i].level}</small>` : ""}</button>`).join("") : '<span class="pl-muted">가진 땅이 없어요</span>'}</div>
+        <div class="pl-chips">${list.length ? list.map((i) => `<button type="button" class="pl-sqchip${v.squares[i].mortgaged ? " is-mort" : ""}" style="--c:${sqColor(i)}" data-act="sq" data-arg="${i}">${esc(sqName(i))}${v.squares[i].level ? ` <small>${v.squares[i].level >= 5 ? "성전" : "+" + v.squares[i].level}</small>` : ""}</button>`).join("") : '<span class="pl-muted">가진 땅이 없어요</span>'}</div>
         <div class="pl-acts">
-          ${!isMe(pid) && v.phase === "playing" && !p.bankrupt && meP && !meP.bankrupt ? btn("tradeWith", "🤝 거래 제안하기", { arg: pid, cls: "pl-btn-gold" }) : ""}
-          ${canAuto ? btn(isMe(pid) ? "autoMe" : "autoFor", p.auto ? "🙋 직접 하기로 돌리기" : "🤖 AI에게 맡기기", { arg: isMe(pid) ? (p.auto ? "0" : "1") : pid + ":" + (p.auto ? "0" : "1"), cls: "pl-btn-night" }) : ""}
+          ${!isMe(pid) && v.phase === "playing" && !p.bankrupt && meP && !meP.bankrupt ? btn("tradeWith", `${icon("swap")}<span>거래 제안하기</span>`, { arg: pid, cls: "pl-btn-blue" }) : ""}
+          ${canAuto ? btn(isMe(pid) ? "autoMe" : "autoFor", p.auto ? "직접 하기로 돌리기" : `${icon("robot")}<span>AI에게 맡기기</span>`, { arg: isMe(pid) ? (p.auto ? "0" : "1") : pid + ":" + (p.auto ? "0" : "1"), cls: "pl-btn-white" }) : ""}
           ${amHost && !isMe(pid) && v.phase === "playing" && !p.bankrupt ? btn("kick", "내보내기", { arg: pid, cls: "pl-btn-ghost danger" }) : ""}
         </div>`;
     },
@@ -1656,7 +1983,7 @@
       const d = S.tradeDraft;
       const incoming = (v.trades || []).filter((t) => t.toId === S.meId);
       const outgoing = (v.trades || []).filter((t) => t.fromId === S.meId);
-      let html = `<h2 class="pl-sheet-title">🤝 거래</h2>`;
+      let html = `<h2 class="pl-sheet-title">거래</h2>`;
       if (incoming.length) html += `<h3 class="pl-h3">받은 제안</h3>` + incoming.map((t) => tradeCardHTML(t, "in")).join("");
       if (outgoing.length) html += `<h3 class="pl-h3">보낸 제안</h3>` + outgoing.map((t) => tradeCardHTML(t, "out")).join("");
       if (me.bankrupt) return html;
@@ -1674,19 +2001,19 @@
             return `<button type="button" class="pl-sqchip${on ? " is-on" : ""}${ok ? "" : " is-off"}${v.squares[i].mortgaged ? " is-mort" : ""}" style="--c:${sqColor(i)}" data-act="tradeSq" data-arg="${key}:${i}"${ok ? "" : ' data-why="건물이 있는 색의 땅은 거래할 수 없어요"'}>${on ? "✓ " : ""}${esc(sqName(i))}</button>`;
           }).join("") : '<span class="pl-muted">땅 없음</span>'}</div>
           <label class="pl-tmoney">달란트 <input class="pl-input" type="number" inputmode="numeric" min="0" step="10" max="${p.cash}" data-keep="tm-${key}" data-input="tradeMoney" data-side="${key}" value="${box.money || ""}" placeholder="0"></label>
-          ${p.freeCards ? `<div class="pl-tcards">🤲 구원의 손길 <span class="pl-stepper">${btn("tradeCards", "−", { arg: key + ":-1", cls: "pl-btn-xs pl-btn-ghost" })}<b>${box.cards || 0}</b>${btn("tradeCards", "+", { arg: key + ":1", cls: "pl-btn-xs pl-btn-ghost" })}</span> / ${p.freeCards}</div>` : ""}
+          ${p.freeCards ? `<div class="pl-tcards">🤲 구원의 손길 <span class="pl-stepper">${btn("tradeCards", icon("minus"), { arg: key + ":-1", cls: "pl-step-b", title: "한 장 빼기" })}<b>${box.cards || 0}</b>${btn("tradeCards", icon("plus"), { arg: key + ":1", cls: "pl-step-b", title: "한 장 더하기" })}</span> / ${p.freeCards}</div>` : ""}
         </div>`;
       };
       const empty = !d.give.squares.length && !d.get.squares.length && !d.give.money && !d.get.money && !d.give.cards && !d.get.cards;
       const mortIn = d.get.squares.filter((i) => v.squares[i] && v.squares[i].mortgaged);
       const fees = myFees(v);
       html += `<div class="pl-tgrid">${side("내가 줄 것", "give", me)}${side(`${esc(them.name)}님이 줄 것`, "get", them)}</div>
-        ${mortIn.length ? `<p class="pl-why">🏷️ 저당 잡힌 땅(${mortIn.map((i) => esc(sqName(i))).join(", ")})을 받으면 바로 풀거나 10% 수수료를 내야 해요</p>` : ""}
-        ${btn("sendTrade", `${esc(terms().proposeTrade || "거래 제안")} 보내기`, { cls: "pl-btn-gold pl-btn-lg", why: empty ? "주고받을 것을 골라 주세요" : v.paused ? "게임이 잠시 저장되어 있어요" : v.auction ? "경매가 끝난 뒤에 보낼 수 있어요" : fees.length ? "받은 저당 땅을 먼저 정해 주세요" : outgoing.length >= 3 ? "보낸 제안은 3개까지예요" : null })}`;
+        ${mortIn.length ? `<p class="pl-why">저당 잡힌 땅(${mortIn.map((i) => esc(sqName(i))).join(", ")})을 받으면 바로 풀거나 10% 수수료를 내야 해요</p>` : ""}
+        ${btn("sendTrade", `${esc(terms().proposeTrade || "거래 제안")} 보내기`, { cls: "pl-btn-blue pl-btn-lg", why: empty ? "주고받을 것을 골라 주세요" : v.paused ? "게임이 잠시 저장되어 있어요" : v.auction ? "경매가 끝난 뒤에 보낼 수 있어요" : fees.length ? "받은 저당 땅을 먼저 정해 주세요" : outgoing.length >= 3 ? "보낸 제안은 3개까지예요" : null })}`;
       return html;
     },
     log() {
-      return `<h2 class="pl-sheet-title">📜 순례 기록</h2>` + (S.log.length ? `<ol class="pl-log">${S.log.map((l) => `<li class="pl-log-${esc(l.type)}">${esc(l.text)}</li>`).join("")}</ol>` : `<div class="pl-empty">아직 기록이 없어요</div>`);
+      return `<h2 class="pl-sheet-title">순례 기록</h2>` + (S.log.length ? `<ol class="pl-log">${S.log.map((l) => `<li class="pl-log-${esc(l.type)}">${esc(l.text)}</li>`).join("")}</ol>` : `<div class="pl-empty">아직 기록이 없어요</div>`);
     },
     menu() {
       const v = S.view;
@@ -1698,25 +2025,28 @@
       const has = (k) => typeof (S.api || {})[k] === "function";
       const pin = v && v.myPin != null && v.myPin !== "" ? String(v.myPin) : "";
       return `<h2 class="pl-sheet-title">메뉴</h2>
-        ${pin ? `<div class="pl-pin-card"><div class="pl-pin-l"><small>내 PIN</small><b>${pin.split("").map((c) => `<i>${esc(c)}</i>`).join("")}</b></div><p>다른 폰으로 이어하려면 이 번호가 필요해요. 방 코드 <b>${esc(v.code)}</b>와 내 이름 <b>${esc(me ? me.name : "")}</b>도 함께 기억해 두세요.</p></div>` : ""}
-        <div class="pl-menu">
-        <button type="button" class="pl-mi" data-act="rules">📖 <span>게임 방법</span></button>
-        <button type="button" class="pl-mi" data-act="sound">${S.sound ? "🔊" : "🔇"} <span>소리 ${S.sound ? "끄기" : "켜기"}</span><em>${S.sound ? "켜짐" : "꺼짐"}</em></button>
-        <button type="button" class="pl-mi" data-act="zoom">🔍 <span>판 ${S.zoom ? "전체 보기" : "크게 보기"}</span><em>${S.zoom ? "확대 중" : "말을 따라 움직여요"}</em></button>
-        ${playing && me && !me.bankrupt && !me.isBot && has("setAuto") ? `<button type="button" class="pl-mi" data-act="autoMe" data-arg="${me.auto ? "0" : "1"}">🤖 <span>자동 진행 ${me.auto ? "끄기" : "켜기"}</span><em>${me.auto ? "AI가 대신하는 중" : "자리를 비울 때 AI가 대신해요"}</em></button>` : ""}
-        ${v ? `<button type="button" class="pl-mi" data-act="share">🔗 <span>방 코드 공유</span><em>${esc(v.code)}</em></button>` : ""}
-        ${amHost && playing && !v.paused && has("pause") ? `<button type="button" class="pl-mi" data-act="pause">💾 <span>저장하고 잠시 멈추기</span><em>나중에 이어 해요</em></button>` : ""}
-        ${amHost && playing && v.paused && has("resume") ? `<button type="button" class="pl-mi" data-act="resume">▶️ <span>다시 시작하기</span><em>저장된 게임</em></button>` : ""}
-        ${amHost && playing ? `<button type="button" class="pl-mi danger" data-act="endGame">🏁 <span>${esc(terms().endGame || "게임 끝내기")}</span><em>지금 총자산으로 순위를 정해요</em></button>` : ""}
-        ${canClaim ? `<button type="button" class="pl-mi" data-act="claimHost">👑 <span>${esc(terms().claimHost || "방장 맡기")}</span><em>방장의 연결이 끊겼어요</em></button>` : ""}
-        <button type="button" class="pl-mi danger" data-act="leave">🚪 <span>${esc(terms().leave || "나가기")}</span></button>
-      </div>`;
+        ${pin ? `<div class="pl-pin-card"><div class="pl-pin-l"><small>${icon("key")}내 PIN</small><b>${pin.split("").map((c) => `<i>${esc(c)}</i>`).join("")}</b></div><p>다른 폰으로 이어하려면 이 번호가 필요해요. 방 코드 <b>${esc(v.code)}</b>와 내 이름 <b>${esc(me ? me.name : "")}</b>도 함께 기억해 두세요.</p></div>` : ""}
+        <div class="pl-group">
+          <button type="button" class="pl-mi" data-act="rules"><i class="pl-mi-ico is-blue">${icon("book")}</i><span>게임 방법</span></button>
+          <button type="button" class="pl-mi" data-act="sound" role="switch" aria-checked="${S.sound}"><i class="pl-mi-ico is-sea">${icon(S.sound ? "soundOn" : "soundOff")}</i><span>소리</span><span class="pl-switch${S.sound ? " is-on" : ""}" aria-hidden="true"><i></i></span></button>
+          <button type="button" class="pl-mi" data-act="tilt" role="switch" aria-checked="${!S.flat}"><i class="pl-mi-ico is-olive">${icon("cube")}</i><span>3D로 보기</span><span class="pl-switch${!S.flat ? " is-on" : ""}" aria-hidden="true"><i></i></span></button>
+          <button type="button" class="pl-mi" data-act="camToggle" role="switch" aria-checked="${S.cam.base === "follow"}"><i class="pl-mi-ico is-sea">${icon("target")}</i><span>말 따라가기<small>끄면 판 전체를 보여 줘요</small></span><span class="pl-switch${S.cam.base === "follow" ? " is-on" : ""}" aria-hidden="true"><i></i></span></button>
+          ${playing && me && !me.bankrupt && !me.isBot && has("setAuto") ? `<button type="button" class="pl-mi" data-act="autoMe" data-arg="${me.auto ? "0" : "1"}" role="switch" aria-checked="${!!me.auto}"><i class="pl-mi-ico is-blue">${icon("robot")}</i><span>자동 진행<small>${me.auto ? "AI가 대신하는 중" : "자리를 비울 때 AI가 대신해요"}</small></span><span class="pl-switch${me.auto ? " is-on" : ""}" aria-hidden="true"><i></i></span></button>` : ""}
+        </div>
+        <div class="pl-group">
+          ${v ? `<button type="button" class="pl-mi" data-act="share"><i class="pl-mi-ico is-blue">${icon("link")}</i><span>방 코드 공유</span><em>${esc(v.code)}</em></button>` : ""}
+          ${amHost && playing && !v.paused && has("pause") ? `<button type="button" class="pl-mi" data-act="pause"><i class="pl-mi-ico is-olive">${icon("save")}</i><span>저장하고 잠시 멈추기<small>나중에 이어 해요</small></span></button>` : ""}
+          ${amHost && playing && v.paused && has("resume") ? `<button type="button" class="pl-mi" data-act="resume"><i class="pl-mi-ico is-go">${icon("play")}</i><span>다시 시작하기</span></button>` : ""}
+          ${canClaim ? `<button type="button" class="pl-mi" data-act="claimHost"><i class="pl-mi-ico is-cta">${icon("crown")}</i><span>${esc(terms().claimHost || "방장 맡기")}<small>방장의 연결이 끊겼어요</small></span></button>` : ""}
+          ${amHost && playing ? `<button type="button" class="pl-mi danger" data-act="endGame"><i class="pl-mi-ico is-red">${icon("flag")}</i><span>${esc(terms().endGame || "게임 끝내기")}<small>지금 총자산으로 순위를 정해요</small></span></button>` : ""}
+          <button type="button" class="pl-mi danger" data-act="leave"><i class="pl-mi-ico is-red">${icon("door")}</i><span>${esc(terms().leave || "나가기")}</span></button>
+        </div>`;
     },
     rules() { return guideHTML(); },
     deck(k) {
       const d = (BD().DECKS || {})[k];
       if (!d) return null;
-      return `<h2 class="pl-sheet-title">${k === "word" ? "📖" : "✨"} ${esc(d.name)}</h2><p class="pl-muted">이 칸에 멈추면 맨 위 카드를 한 장 뽑아요. 이런 카드들이 들어 있어요.</p>
+      return `<h2 class="pl-sheet-title"><span class="pl-deck-dot pl-deck-dot-${esc(k)}"></span>${esc(d.name)}</h2><p class="pl-muted">이 칸에 멈추면 맨 위 카드를 한 장 뽑아요. 이런 카드들이 들어 있어요.</p>
         <div class="pl-deck-list">${(d.cards || []).map((c) => `<div class="pl-dcard pl-dcard-${esc(k)}"><b>${esc(c.title)}</b><span>${esc(c.text)}</span><small>${esc(c.ref || "")}</small></div>`).join("")}</div>`;
     },
   };
@@ -1736,7 +2066,7 @@
       <div class="pl-tcard-h">${dir === "in" ? `${avatar(from)} <b>${fromName}</b>님의 제안` : `${avatar(to)} <b>${toName}</b>님에게 보냄`}</div>
       <div class="pl-tcard-row"><small>${dir === "in" ? `${fromName}님이 줄 것` : "내가 줄 것"}</small><div>${list(t.give)}</div></div>
       <div class="pl-tcard-row"><small>${dir === "in" ? "내가 줄 것" : `${toName}님이 줄 것`}</small><div>${list(t.get)}</div></div>
-      <div class="pl-acts">${dir === "in" ? btn("respondTrade", "✓ " + esc(terms().accept || "수락"), { arg: t.id + ":1", cls: "pl-btn-gold" }) + btn("respondTrade", esc(terms().reject || "거절"), { arg: t.id + ":0", cls: "pl-btn-ghost" }) : btn("cancelTrade", "제안 취소", { arg: t.id, cls: "pl-btn-ghost" })}</div>
+      <div class="pl-acts">${dir === "in" ? btn("respondTrade", `${icon("check")}<span>${esc(terms().accept || "수락")}</span>`, { arg: t.id + ":1", cls: "pl-btn-go" }) + btn("respondTrade", esc(terms().reject || "거절"), { arg: t.id + ":0", cls: "pl-btn-white" }) : btn("cancelTrade", "제안 취소", { arg: t.id, cls: "pl-btn-white" })}</div>
     </div>`;
   }
   function checkTrades() {
@@ -1749,12 +2079,12 @@
     const fresh = incoming.find((t) => !S.tradeSeen.has(t.id));
     if (!fresh) return;
     S.tradeSeen.add(fresh.id);
-    openModal(`<div class="pl-modal-title">🤝 거래 제안이 왔어요</div>${tradeCardHTML(fresh, "in")}<div class="pl-modal-btns">${btn("modalCancel", "나중에 볼게요", { cls: "pl-btn-link" })}</div>`, { tradeId: fresh.id, cls: "pl-modal-trade" });
+    openModal(`<div class="pl-modal-ico">${icon("swap")}</div><div class="pl-modal-title">거래 제안이 왔어요</div>${tradeCardHTML(fresh, "in")}<div class="pl-modal-btns">${btn("modalCancel", "나중에 볼게요", { cls: "pl-btn-link" })}</div>`, { tradeId: fresh.id, cls: "pl-modal-trade" });
   }
 
   function guideHTML() {
     const G = S.G;
-    let html = `<h2 class="pl-sheet-title">📖 게임 방법</h2>`;
+    let html = `<h2 class="pl-sheet-title">게임 방법</h2>`;
     const para = (x) => (Array.isArray(x) ? x : x != null ? [x] : []).map((t) => (typeof t === "string" ? `<p>${esc(t)}</p>` : t && typeof t === "object" ? sec(t) : "")).join("");
     const sec = (s) => {
       if (typeof s === "string") return `<p>${esc(s)}</p>`;
@@ -1767,7 +2097,7 @@
     if (G) {
       const secs = Array.isArray(G) ? G : Array.isArray(G.sections) ? G.sections : [];
       html += secs.map(sec).join("");
-      if (Array.isArray(G.tips) && G.tips.length) html += `<details class="pl-gsec"><summary>💡 작은 팁</summary><div class="pl-gsec-body"><ul>${G.tips.map((t) => `<li>${esc(typeof t === "string" ? t : t.text || "")}</li>`).join("")}</ul></div></details>`;
+      if (Array.isArray(G.tips) && G.tips.length) html += `<details class="pl-gsec"><summary>작은 팁</summary><div class="pl-gsec-body"><ul>${G.tips.map((t) => `<li>${esc(typeof t === "string" ? t : t.text || "")}</li>`).join("")}</ul></div></details>`;
       if (secs.length || (G.tips || []).length) return html;
     }
     const R = BD().RULES || {};
@@ -1819,7 +2149,7 @@
     };
     if (S.stripEl) mk(S.stripEl.querySelector(`[data-pid="${pid}"] .pl-pc-av`));
     const tok = S.tokenEls[pid];
-    if (tok && !tok.classList.contains("is-out")) mk(tok, "on-token");
+    if (tok && !tok.classList.contains("is-out")) mk(tok.querySelector(".pl-token-stand") || tok, "on-token");
   }
 
   // =====================================================================
@@ -1840,7 +2170,7 @@
     const by = isMe(byId) ? "내가" : `${nameOf(byId)}님이`;
     host.innerHTML = `<div class="pl-paused" role="dialog" aria-modal="true" aria-label="게임 저장됨">
       <div class="pl-paused-card">
-        <div class="pl-paused-lamp" aria-hidden="true"><span></span></div>
+        <div class="pl-paused-ico" aria-hidden="true">${imgTag(ASSET + "icons/pause.svg", "", "pl-paused-img", "")}</div>
         <div class="pl-paused-kicker">잠시 쉬어 가요</div>
         <h2 class="pl-paused-title">게임이 저장되었어요</h2>
         <p class="pl-paused-text">방 코드 <b>${esc(v.code)}</b>로 언제든 다시 들어와 이어할 수 있어요</p>
@@ -1848,8 +2178,8 @@
         ${pin ? `<p class="pl-paused-pin">다른 폰에서 이어할 땐 내 이름과 PIN <b>${esc(pin)}</b>이 필요해요</p>` : ""}
         <p class="pl-paused-by">${esc(by)} ${esc(relTime(v.paused.at))}에 저장했어요</p>
         <div class="pl-paused-btns">
-          ${amHost ? btn("resume", "▶️ 다시 시작하기", { cls: "pl-btn-gold pl-btn-lg" }) : `<p class="pl-muted">방장이 다시 시작하면 바로 이어서 해요</p>`}
-          <div class="pl-row2">${btn("share", "🔗 코드 보내기", { cls: "pl-btn-ghost" })}${btn("home", "처음 화면으로", { cls: "pl-btn-ghost" })}</div>
+          ${amHost ? btn("resume", `${icon("play")}<span>다시 시작하기</span>`, { cls: "pl-btn-cta pl-btn-lg" }) : `<p class="pl-muted">방장이 다시 시작하면 바로 이어서 해요</p>`}
+          <div class="pl-row2">${btn("share", `${icon("link")}<span>코드 보내기</span>`, { cls: "pl-btn-white" })}${btn("home", `${icon("home")}<span>처음 화면으로</span>`, { cls: "pl-btn-white" })}</div>
         </div>
         <p class="pl-paused-verse">“수고하고 무거운 짐 진 자들아 다 내게로 오라 내가 너희를 쉬게 하리라” <small>마 11:28</small></p>
       </div></div>`;
@@ -1865,24 +2195,35 @@
     const key = v.code + ":" + (r.winnerId || "") + ":" + (r.reason || "") + ":" + maxEventId(v);
     const fresh = key !== S.endKey;
     if (fresh) { S.endKey = key; S.endHidden = false; }
-    const win = P(r.winnerId);
+    const win = P(r.winnerId) || (r.ranking && r.ranking[0] ? P(r.ranking[0].id) : null);
     const amHost = v.hostId === S.meId;
-    const ranking = (r.ranking || []).map((x, k) => {
+    const rk = r.ranking || [];
+    // podium: 2nd · 1st · 3rd
+    const step = (x, place) => {
+      if (!x) return `<div class="pl-pod pl-pod-${place} is-empty"></div>`;
       const p = P(x.id);
-      return `<li class="pl-rank-row${k === 0 ? " is-win" : ""}${isMe(x.id) ? " is-me" : ""}" style="--pc:${p ? p.color : "#999"}"><span class="pl-rank-n">${k === 0 ? "👑" : k + 1}</span>${avatar(p)}<span class="pl-rank-name">${esc(p ? p.name : nameOf(x.id))}${isMe(x.id) ? " (나)" : ""}${p && p.bankrupt ? " <small>파산</small>" : ""}</span><span class="pl-rank-w"><b>${fmt(x.worth)}${cur()}</b><small>현금 ${fmt(x.cash)}</small></span></li>`;
+      return `<div class="pl-pod pl-pod-${place}${isMe(x.id) ? " is-me" : ""}" style="--pc:${p ? p.color : "#8a96ad"}">
+        <div class="pl-pod-av">${p ? tokenImg(p.tokenKey) : ""}${place === 1 ? `<i class="pl-pod-crown">${icon("crown")}</i>` : ""}</div>
+        <div class="pl-pod-name">${esc(p ? p.name : nameOf(x.id))}${isMe(x.id) ? " (나)" : ""}</div>
+        <div class="pl-pod-w">${money(x.worth)}</div>
+        <div class="pl-pod-block"><span>${place}</span></div></div>`;
+    };
+    const podium = `<div class="pl-podium" aria-hidden="true">${step(rk[1], 2)}${step(rk[0], 1)}${step(rk[2], 3)}</div>`;
+    const ranking = rk.map((x, k) => {
+      const p = P(x.id);
+      return `<li class="pl-rank-row${k === 0 ? " is-win" : ""}${isMe(x.id) ? " is-me" : ""}" style="--pc:${p ? p.color : "#8a96ad"}"><span class="pl-rank-n">${k + 1}</span>${avatar(p)}<span class="pl-rank-name">${esc(p ? p.name : nameOf(x.id))}${isMe(x.id) ? " (나)" : ""}${p && p.bankrupt ? ` <small>${isEndless(v) ? "나감" : "파산"}</small>` : ""}</span><span class="pl-rank-w"><b>${fmt(x.worth)}${cur()}</b><small>현금 ${fmt(x.cash)}</small></span></li>`;
     }).join("");
-    host.innerHTML = S.endHidden ? `<button type="button" class="pl-end-reopen pl-btn pl-btn-gold" data-act="endShow">🏆 결과 보기</button>` : `
-      <div class="pl-end">
+    host.innerHTML = S.endHidden ? `<button type="button" class="pl-end-reopen pl-btn pl-btn-cta" data-act="endShow"><span class="pl-btn-in">${icon("crown")}<span>결과 보기</span></span></button>` : `
+      <div class="pl-end" role="dialog" aria-modal="true" aria-labelledby="pl-end-title">
         <div class="pl-end-card">
-          <div class="pl-end-rays"></div>
-          <div class="pl-end-crown">${win ? avatar(win, "is-big") : "🏆"}</div>
           <div class="pl-end-kicker">${esc((T().endText || {})[r.reason] || "게임이 끝났어요")}</div>
-          <h2 class="pl-end-title">${win ? (isMe(win.id) ? "축하해요! 내가 이겼어요" : `${esc(win.name)}님의 승리!`) : "순례가 끝났어요"}</h2>
+          <h2 class="pl-end-title" id="pl-end-title">${win ? (isMe(win.id) ? "축하해요! 내가 이겼어요" : `${esc(win.name)}님의 승리!`) : "순례가 끝났어요"}</h2>
+          ${podium}
+          <ol class="pl-rank" aria-label="순위">${ranking}</ol>
           <p class="pl-end-verse">“내가 선한 싸움을 싸우고 나의 달려갈 길을 마치고 믿음을 지켰으니” <small>딤후 4:7</small></p>
-          <ol class="pl-rank">${ranking}</ol>
           <div class="pl-end-btns">
-            ${amHost ? btn("restart", "🔁 " + esc(terms().restart || "다시 하기"), { cls: "pl-btn-gold pl-btn-lg" }) : `<p class="pl-muted">방장이 다시 하기를 누르면 대기실로 돌아가요</p>`}
-            <div class="pl-row2">${btn("endHide", "판 다시 보기", { cls: "pl-btn-ghost" })}${btn("home", "처음 화면으로", { cls: "pl-btn-ghost" })}</div>
+            ${amHost ? btn("restart", esc(terms().restart || "다시 하기"), { cls: "pl-btn-cta pl-btn-lg" }) : `<p class="pl-muted">방장이 다시 하기를 누르면 대기실로 돌아가요</p>`}
+            <div class="pl-row2">${btn("endHide", "판 다시 보기", { cls: "pl-btn-white" })}${btn("home", `${icon("home")}<span>처음 화면으로</span>`, { cls: "pl-btn-white" })}</div>
           </div>
         </div>
       </div>`;
@@ -1974,17 +2315,17 @@
       if (!d) return;
       if (await confirmBox("은혜의 탕감을 받을까요?", `건물을 모두 팔고 땅을 모두 저당 잡혀 가진 것을 ${d.toId ? nameOf(d.toId) + "님에게" : "은행에"} 드려요. 모자란 만큼은 은행이 대신 갚아 줘요. 땅은 그대로 내 것으로 남고 게임은 계속돼요.`, "탕감 받기")) run("forgive", () => api("forgive"));
     },
-    zoom() {
-      S.zoom = !S.zoom;
-      ls.set(LSK.zoom, S.zoom ? "1" : "0");
-      const g = S.stage && S.stage.querySelector(".pl-game");
-      if (g) g.classList.toggle("is-zoom", S.zoom);
-      S.root.querySelectorAll(".pl-zoom-b").forEach((b) => { b.classList.toggle("is-on", S.zoom); b.setAttribute("aria-pressed", String(S.zoom)); b.innerHTML = `<span>${S.zoom ? "⤡" : "🔍"}</span><b>${S.zoom ? "전체" : "확대"}</b>`; });
-      camStop();
-      if (S.viewEl && !S.zoom) { S.viewEl.scrollLeft = 0; S.viewEl.scrollTop = 0; }
-      requestAnimationFrame(() => { layoutTokens(true); camJump(S.disp.turnId || S.meId); });
+    // view controls: 3D ↔ flat, follow ↔ whole board ("zoom" kept as an alias for old links/tests)
+    tilt() {
+      S.flat = !S.flat;
+      ls.set(LSK.flat, S.flat ? "1" : "0");
+      setTiltVar();
+      renderViewBtns();
+      applyCam(false);
       refreshSheet();
     },
+    camToggle() { setCamMode(S.cam.mode === "follow" ? "all" : "follow"); refreshSheet(); },
+    zoom() { ACT.camToggle(); },
     rules() { sheetOpen("rules"); },
     share() { shareRoom(); },
     async copyCode() { const v = S.view; if (v) toast((await copyText(v.code)) ? `방 코드 ${v.code}를 복사했어요` : v.code); },
@@ -2121,7 +2462,6 @@
       const f = fxFn("setSound");
       if (f) try { f(S.sound); } catch (e) { /* ignore */ }
       if (S.sound) { const s = fxFn("sound"); if (s) try { s("coin"); } catch (e) { /* ignore */ } }
-      S.root.querySelectorAll('[data-act="sound"].pl-btn-icon .pl-btn-in').forEach((x) => { x.textContent = S.sound ? "🔊" : "🔇"; });
       toast(S.sound ? "소리를 켰어요" : "소리를 껐어요");
       refreshSheet();
     },
@@ -2161,15 +2501,20 @@
     const t = e.target.closest("[data-act]");
     if (!t || !S.root.contains(t)) return;
     const act = t.dataset.act;
+    // a drag or pinch on the board is not a tap on a tile
+    if (S.dragEndAt && Date.now() - S.dragEndAt < 350 && S.viewEl && S.viewEl.contains(t)) { e.preventDefault(); return; }
     if (t.dataset.why) { e.preventDefault(); toast(t.dataset.why); t.classList.remove("nope"); void t.offsetWidth; t.classList.add("nope"); return; }
     const f = ACT[act];
     if (!f) return;
     e.preventDefault();
-    if (S.busy && t.dataset.bk && !["closeSheet", "modalOk", "modalCancel", "sq", "player", "closePop", "zoom"].includes(act)) return;
+    if (S.busy && t.dataset.bk && !["closeSheet", "modalOk", "modalCancel", "sq", "player", "closePop", "zoom", "tilt", "camToggle"].includes(act)) return;
     try { f(t.dataset.arg, t, e); } catch (err) { console.warn(err); }
   }
   function onKey(e) {
     if (e.key === "Escape") { if (S.modal) closeModal(false); else if (S.root.querySelector(".pl-pop")) closePop(); else sheetClose(); return; }
+    // tiles and the room code are role="button" elements: Enter / Space activate them like buttons
+    const rb = e.target && e.target.getAttribute && e.target.getAttribute("role") === "button" && e.target.tagName !== "BUTTON" ? e.target : null;
+    if (rb && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); rb.click(); return; }
     if (e.key === "Enter" && e.target && e.target.id === "pl-code") ACT.join();
     if (e.key === "Enter" && e.target && e.target.id === "pl-name") { const c = document.getElementById("pl-code"); if (c && c.value.length === 5) ACT.join(); else e.target.blur(); }
     if (e.key === "Enter" && e.target && e.target.dataset && e.target.dataset.keep === "bid") ACT.bidCustom();
@@ -2281,10 +2626,12 @@
     S.T = THEME || window.THEME || {};
     S.G = GUIDE || window.GUIDE || null;
     root.classList.add("pl-root");
-    root.innerHTML = `<div class="pl-bg" aria-hidden="true"></div><div class="pl-stage-host"></div>`;
+    // sky + clouds (clouds.svg from the ART agent; CSS clouds when it is missing)
+    root.innerHTML = `<div class="pl-bg" aria-hidden="true"><img class="pl-clouds" src="${ASSET}clouds.svg" alt="" draggable="false" onerror="this.parentNode.classList.add('no-art');this.remove()"></div><div class="pl-stage-host"></div>`;
     S.stage = root.querySelector(".pl-stage-host");
     S.sound = ls.get(LSK.sound, "0") === "1";
-    S.zoom = ls.get(LSK.zoom, "0") === "1";
+    S.flat = ls.get(LSK.flat, "0") === "1";
+    S.cam.base = S.cam.mode = ls.get(LSK.cam, "follow") === "all" ? "all" : "follow";
     const f = fxFn("setSound");
     if (f) try { f(S.sound); } catch (e) { /* ignore */ }
     if (!S._bound) {
@@ -2293,7 +2640,11 @@
       root.addEventListener("input", (e) => { const t = e.target; if (t && t.dataset && t.dataset.input && INPUT[t.dataset.input]) INPUT[t.dataset.input](t); });
       document.addEventListener("keydown", onKey);
       let rz = 0;
-      window.addEventListener("resize", () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { if (S.screen === "game" && !S.playing) layoutTokens(true); }); });
+      window.addEventListener("resize", () => { cancelAnimationFrame(rz); rz = requestAnimationFrame(() => { if (S.screen === "game") applyCam(true); }); });
+      // the dock grows and shrinks with the panel: keep the token centred in the free area
+      if (typeof ResizeObserver === "function") {
+        S.ro = new ResizeObserver(() => { if (S.screen === "game") camSoon(); });
+      }
       setInterval(tick, 250);
       // bots act on the server whenever anyone polls: poll faster while a bot/auto player must act
       setInterval(() => {

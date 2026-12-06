@@ -348,42 +348,42 @@ window.BOARD = {
  "GROUPS": {
   "patriarchs": {
    "name": "족장의 길",
-   "color": "#9a6b4f",
+   "color": "#b8743a",
    "build": 50
   },
   "exodus": {
    "name": "출애굽",
-   "color": "#6fb7d6",
+   "color": "#4cc3f5",
    "build": 50
   },
   "conquest": {
    "name": "약속의 땅",
-   "color": "#d66fa5",
+   "color": "#f0629a",
    "build": 100
   },
   "kingdom": {
    "name": "왕과 선지자",
-   "color": "#e8913a",
+   "color": "#ff9a3c",
    "build": 100
   },
   "exile": {
    "name": "포로와 귀환",
-   "color": "#d94b4b",
+   "color": "#ef4f4f",
    "build": 150
   },
   "gospel": {
    "name": "예수님의 발자취",
-   "color": "#f2c94c",
+   "color": "#ffcf3f",
    "build": 150
   },
   "church": {
    "name": "열방의 교회",
-   "color": "#4caf7a",
+   "color": "#2ec27e",
    "build": 200
   },
   "zion": {
    "name": "거룩한 성",
-   "color": "#5468c9",
+   "color": "#3a63e0",
    "build": 200
   }
  },

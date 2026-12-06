@@ -5,14 +5,15 @@ window.THEME = {
   tagline: "주사위를 굴려 믿음의 여정을 떠나요",
   money: "달란트",
   moneyShort: "T",
-  colors: { night: "#141a33", parchment: "#f4ead5", gold: "#e3b448", ink: "#2b2340" },
+  // v3 "Sunlit Galilee" (DESIGN.md); ui.css holds the full token set
+  colors: { sky: "#4bb8f5", sea: "#16c2b4", sand: "#fff7e8", olive: "#7cb342", cta: "#ffc93c", ink: "#14213d" },
   terms: {
     host: "방장", ready: "준비 완료", notReady: "준비하기", start: "게임 시작",
-    roll: "주사위 굴리기", buy: "사기", decline: "안 사기", endTurn: "차례 넘기기",
+    roll: "굴리기", buy: "사기", decline: "사지 않기", endTurn: "차례 끝내기",
     build: "기도처 세우기", buildHotel: "성전 세우기", sell: "건물 팔기",
     mortgage: "저당 잡히기", unmortgage: "저당 풀기",
     house: "기도처", hotel: "성전", wilderness: "광야", freeCard: "구원의 손길", pot: "구제함", salary: "만나",
-    payFine: "벌금 50 내고 나가기", useCard: "구원의 손길 쓰기", tryDoubles: "더블에 도전",
+    payFine: "벌금 50 내기", useCard: "구원의 손길 쓰기", tryDoubles: "더블에 도전",
     payDebt: "빚 갚기", bankrupt: "파산 선언", auction: "경매", bid: "입찰", passBid: "포기",
     trade: "거래", proposeTrade: "거래 제안", accept: "수락", reject: "거절",
     netWorth: "총자산", round: "라운드", skipTurn: "차례 건너뛰기", endGame: "게임 끝내기",

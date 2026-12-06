@@ -3,21 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#141a33">
+<meta name="theme-color" content="#9be2ff">
 <title>약속의 땅 — UI 놀이터</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="./ui.css">
 <link rel="stylesheet" href="./fx.css" onerror="void 0">
 <style>
-  html, body { margin: 0; background: #141a33; color: #f4ead5; min-height: 100%; }
-  #dev { position: fixed; right: 6px; top: 50%; transform: translateY(-50%); z-index: 9999; font: 12px system-ui, sans-serif; }
-  #dev > button.tg { width: 30px; height: 30px; border-radius: 50%; border: 0; background: #e3b448; color: #000; font-weight: 800; cursor: pointer; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
-  #dev .box { display: none; flex-direction: column; gap: 4px; margin-top: 6px; padding: 8px; border-radius: 12px; background: rgba(0,0,0,.85); max-height: 80vh; overflow: auto; }
+  html, body { margin: 0; background: #4bb8f5; color: #14213d; min-height: 100%; }
+  #dev { position: fixed; right: 6px; top: 50%; transform: translateY(-50%); z-index: 9999; font: 12px "Pretendard Variable", system-ui, sans-serif; }
+  #dev > button.tg { width: 32px; height: 32px; border-radius: 50%; border: 0; background: #fff; color: #14213d; font-weight: 800; cursor: pointer; box-shadow: 0 4px 12px rgba(20,33,61,.25); }
+  #dev .box { display: none; flex-direction: column; gap: 4px; margin-top: 6px; padding: 8px; border-radius: 14px; background: rgba(255,255,255,.94); box-shadow: 0 12px 30px rgba(20,33,61,.25); max-height: 80vh; overflow: auto; }
   #dev.open .box { display: flex; }
-  #dev .box button { border: 0; border-radius: 8px; padding: 6px 8px; background: #2f3b73; color: #fff; cursor: pointer; text-align: left; }
-  #dev .box button.sim { background: #e3b448; color: #000; font-weight: 700; }
-  #dev .box b { color: #e3b448; margin-top: 4px; }
+  #dev .box button { border: 0; border-radius: 8px; padding: 6px 8px; background: #eef2f8; color: #14213d; cursor: pointer; text-align: left; }
+  #dev .box button.sim { background: #ffc93c; color: #3d2200; font-weight: 700; }
+  #dev .box b { color: #4f5d78; margin-top: 4px; }
 </style>
 </head>
 <body>
@@ -31,7 +31,8 @@
     <button onclick="dev.scene('lobbyBots')">대기실 — AI·무제한</button>
     <button onclick="dev.scene('lobbyGuest')">대기실 (참가자)</button>
     <button onclick="dev.scene('roll')">내 차례 — 굴리기</button>
-    <button onclick="dev.scene('zoom')">내 차례 — 확대</button>
+    <button onclick="dev.scene('flat')">내 차례 — 평면 보기</button>
+    <button onclick="dev.scene('overview')">내 차례 — 전체 보기</button>
     <button onclick="dev.scene('buy')">땅 사기</button>
     <button onclick="dev.scene('auction')">경매</button>
     <button onclick="dev.scene('auctionQueue')">경매 — 파산 뒤 대기열</button>
@@ -46,10 +47,24 @@
     <button onclick="dev.scene('others')">다른 사람 차례 (오프라인)</button>
     <button onclick="dev.scene('done')">차례 넘기기</button>
     <button onclick="dev.scene('end')">게임 끝</button>
+    <b>시트·창</b>
+    <button onclick="dev.scene('sheetDeed')">땅 문서 (내 땅)</button>
+    <button onclick="dev.scene('sheetSpecial')">특별한 칸 (카드)</button>
+    <button onclick="dev.scene('sheetAssets')">내 자산</button>
+    <button onclick="dev.scene('sheetPlayer')">순례자 정보</button>
+    <button onclick="dev.scene('sheetTrade')">거래 만들기</button>
+    <button onclick="dev.scene('sheetLog')">기록</button>
+    <button onclick="dev.scene('sheetMenu')">메뉴 (PIN)</button>
+    <button onclick="dev.scene('sheetRules')">게임 방법</button>
+    <button onclick="dev.scene('sheetDeck')">카드 더미</button>
+    <button onclick="dev.scene('emotes')">마음 표현</button>
+    <button onclick="dev.scene('confirm')">확인 창</button>
+    <button onclick="dev.scene('pinModal')">PIN으로 이어하기 창</button>
     <b>애니메이션</b>
     <button class="sim" onclick="dev.simulate()">▶ 이벤트 재생</button>
     <button class="sim" onclick="dev.simulateCard()">▶ 가까운 우물 카드 (다시 굴림)</button>
     <button class="sim" onclick="dev.simulateV2()">▶ 탕감·자동·저장 이벤트</button>
+    <button class="sim" onclick="dev.simulateWhale()">▶ 고래 뱃속 → 광야</button>
     <button onclick="dev.emote()">이모티콘 받기</button>
     <button onclick="dev.toggleBots()">봇 자동 진행 켜기/끄기</button>
   </div>
@@ -303,7 +318,9 @@
     },
     lobbyGuest() { V = baseView("lobby", "p2"); V.players[1].ready = false; send(); },
     roll() { gameView(); send(); },
-    zoom() { gameView(); send(); setTimeout(() => { if (!document.querySelector(".pl-game.is-zoom")) document.querySelector('[data-act="zoom"]').click(); }, 200); },
+    flat() { gameView(); send(); setTimeout(() => { if (!document.querySelector(".pl-game.is-flat")) click("tilt"); }, 200); },
+    overview() { gameView(); send(); setTimeout(() => { const b = document.querySelector('#pl-viewbtns [data-act="camToggle"]'); if (b && /전체/.test(b.textContent)) b.click(); }, 200); },
+    zoom() { scenes.overview(); },
     buy() { gameView(); V.players[0].pos = 24; V.turn.stage = "buy"; V.pendingBuy = { square: 24, price: B.SQUARES[24].price }; delete V.squares[24]; send(); },
     auction() { gameView(); V.players[0].pos = 24; delete V.squares[24]; V.turn.stage = "auction"; V.auction = { square: 24, highBid: 120, highBidderId: "p2", endsAt: now() + 9000, passed: ["p4"] }; send(); },
     auctionQueue() {
@@ -341,7 +358,40 @@
       ev("end", { winnerId: "p2", reason: "roundLimit" });
       send();
     },
+    sheetDeed() { gameView(); send(); later(() => clickSq(G("patriarchs")[1])); },
+    sheetSpecial() { gameView(); send(); later(() => clickSq(B.SQUARES.findIndex((q) => q.type === "card"))); },
+    sheetAssets() { gameView(); send(); later(() => click("assets")); },
+    sheetPlayer() { gameView(); send(); later(() => { const b = document.querySelector('.pl-pc[data-pid="p3"]'); if (b) b.click(); }); },
+    sheetTrade() { gameView(); send(); later(() => { click("trade"); later(() => { const b = document.querySelector('.pl-sheet [data-act="tradeWith"][data-arg="p3"]'); if (b) b.click(); }, 120); }); },
+    sheetLog() { gameView(); ev("rent", { fromId: "p1", toId: "p3", square: 19, amount: 70 }); ev("buy", { playerId: "p2", square: 12, price: B.SQUARES[12].price || 150 }); send(); later(() => click("log")); },
+    sheetMenu() { gameView(); V.myPin = "4821"; send(); later(() => click("menu")); },
+    sheetRules() { V = null; UI.render(null, { code: "" }); later(() => click("rules")); },
+    sheetDeck() { gameView(); send(); later(() => { const d = document.querySelector('.pl-deck-grace'); if (d) d.click(); }); },
+    emotes() { gameView(); send(); later(() => click("emotes")); },
+    confirm() { gameView(); send(); later(() => click("menu")); later(() => click("leave"), 400); },
+    pinModal() { V = null; api.savedGames = () => Promise.resolve(savedList()); api.resumeGame = () => delay(err("PIN이 필요해요 (다른 폰)")); UI.render(null, { code: "" }); later(() => { const r = document.querySelector('[data-act="resumeGame"]'); if (r) r.click(); }, 400); },
   };
+  function click(act) { const b = document.querySelector(`[data-act="${act}"]`); if (b) b.click(); }
+  function clickSq(i) { const t = document.querySelector(`.pl-sq[data-i="${i}"]`); if (t) t.click(); }
+  function later(f, ms) { setTimeout(f, ms || 250); }
+  // 고래 뱃속 → 광야 (FX "whale" dive)
+  function simulateWhale() {
+    if (!V || V.phase !== "playing") { gameView(); send(); }
+    const me = P("p1");
+    const wh = B.SQUARES.findIndex((q) => q.type === "whale");
+    V.turn = { playerId: "p1", stage: "roll", doubles: 0, round: V.turn ? V.turn.round : 4 };
+    me.pos = wh - 2; send();
+    setTimeout(() => {
+      ev("roll", { playerId: "p1", d1: 1, d2: 1, doubles: true });
+      ev("move", { playerId: "p1", from: wh - 2, to: wh, path: [wh - 1, wh], kind: "walk" });
+      ev("move", { playerId: "p1", from: wh, to: W, path: [W], kind: "jump" });
+      me.pos = W; me.inWilderness = true;
+      ev("wilderness", { playerId: "p1", reason: "whale" });
+      V.turn = { playerId: "p2", stage: "roll", doubles: 0, round: V.turn.round };
+      ev("turn", { playerId: "p2", round: V.turn.round });
+      send();
+    }, 400);
+  }
   // scripted animation run: roll → walk → card → back → rent → build → next turn
   function simulate() {
     if (!V || V.phase !== "playing") { gameView(); send(); }
@@ -406,7 +456,7 @@
   }
   window.dev = {
     scene(n) { clearTimeout(botTimer); (scenes[n] || scenes.home)(); scheduleBot(); },
-    simulate, simulateCard, simulateV2,
+    simulate, simulateCard, simulateV2, simulateWhale,
     emote() { if (!V) return; const p = V.players[1]; p.emote = { emoji: ["🙏", "🔥", "😂", "👏"][Math.floor(Math.random() * 4)], at: now() }; send(); },
     toggleBots() { bots = !bots; UI.toast(bots ? "봇 자동 진행 켜짐" : "봇 자동 진행 꺼짐"); scheduleBot(); },
     get view() { return V; },
