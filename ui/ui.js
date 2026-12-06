@@ -910,7 +910,7 @@
     }
     const p = project(pt.x, pt.y);
     // about five tiles across the screen, never closer than 1.15× and never further than the fit view
-    const s = Math.max(fit.s * 1.25, Math.min(1.15, g.gw / (CU() * 5.2)));
+    const s = Math.max(fit.s * 1.25, Math.min(1.15, g.gw / (CU() * 5.8)));
     return { s, x: g.cx - s * p.x, y: g.cy - s * p.y + s * 26 };
   }
   function applyCam(instant) {
@@ -960,7 +960,7 @@
     if (!box) return;
     const all = S.cam.mode === "all";
     const free = S.cam.mode === "free";
-    const html = `<button type="button" class="pl-vbtn" data-act="tilt" aria-pressed="${!S.flat}" aria-label="${S.flat ? "3D로 보기" : "평면으로 보기"}">${icon(S.flat ? "cube" : "flat")}<b>${S.flat ? "3D" : "평면"}</b></button>
+    const html = `<button type="button" class="pl-vbtn" data-act="tilt" aria-label="${S.flat ? "3D로 보기" : "평면으로 보기"}">${icon(S.flat ? "cube" : "flat")}<b>${S.flat ? "3D" : "평면"}</b></button>
       <button type="button" class="pl-vbtn${free ? " is-hot" : ""}" data-act="camToggle" aria-label="${all || free ? "내 말 따라가기" : "판 전체 보기"}">${icon(all || free ? "target" : "expand")}<b>${all || free ? "따라가기" : "전체"}</b></button>`;
     if (box._h !== html) { box._h = html; box.innerHTML = html; }
   }

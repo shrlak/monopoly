@@ -41,7 +41,7 @@
   -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
 }
 .pl-root *, .pl-root *::before, .pl-root *::after { box-sizing: border-box; }
-.pl-root button, .pl-root input { font: inherit; color: inherit; }
+:where(.pl-root) button, :where(.pl-root) input { font: inherit; color: inherit; }
 .pl-root button { -webkit-appearance: none; appearance: none; }
 .pl-root img { max-width: 100%; }
 .pl-root [hidden] { display: none !important; }
